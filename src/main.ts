@@ -10,6 +10,7 @@ import { extractPalette } from './palette';
 import { getLang, setLang, t } from './i18n';
 import { Camera } from './camera';
 import { Collage } from './collage';
+import { STAMP_MODES, drawStamp, stampReady } from './stamp';
 import { canisterSvg } from './film';
 import { guideSeen, showGuide } from './guide';
 import { addRecent, clearRecent, listRecent } from './history';
@@ -18,6 +19,8 @@ import { addRecent, clearRecent, listRecent } from './history';
 interface UserPreset { id: string; name: string; p: Params }
 
 const state = {
+  stamp: Math.min(STAMP_MODES - 1, Number(localStorage.getItem('pl.stamp')) || 0),
+  stampDate: new Date(),
   params: cloneParams(DEFAULTS),
   activePreset: null as string | null,
   intensity: 1,
@@ -101,10 +104,28 @@ try {
   throw new Error('webgl2-unavailable');
 }
 
+if (state.stamp) void stampReady().then(() => { if (state.loaded) paintStamp(); });
 let raf = 0;
+const stampView = $<HTMLCanvasElement>('stampView');
+function paintStamp(): void {
+  const w = renderer.canvas.width;
+  const hh = renderer.canvas.height;
+  if (stampView.width !== w || stampView.height !== hh) { stampView.width = w; stampView.height = hh; }
+  const ctx = stampView.getContext('2d')!;
+  ctx.clearRect(0, 0, w, hh);
+  drawStamp(ctx, w, hh, state.stamp, state.stampDate);
+}
 function render(): void {
   if (!state.loaded) return;
   renderer.draw(state.params, { split: state.compare ? state.split : 0, lutAmt: state.hasLut ? state.lutAmt : 0 });
+  paintStamp();
+}
+function cycleStamp(): number {
+  state.stamp = (state.stamp + 1) % STAMP_MODES;
+  localStorage.setItem('pl.stamp', String(state.stamp));
+  void stampReady().then(() => { if (state.loaded) paintStamp(); });
+  schedule();
+  return state.stamp;
 }
 function schedule(): void {
   if (raf) return;
@@ -156,6 +177,7 @@ async function loadFile(file: File): Promise<void> {
     img.src = url;
     await img.decode();
     setSource(fitToCanvas(img, img.naturalWidth, img.naturalHeight));
+    if (file.lastModified > 0) { state.stampDate = new Date(file.lastModified); paintStamp(); }
   } catch {
     toast(t('loadFail'));
   } finally {
@@ -169,6 +191,7 @@ function setSource(c: HTMLCanvasElement, record = true): void {
   // Lưu lịch sử sau khi ảnh đã hiện xong, để không làm khựng lúc mở ảnh
   if (record) setTimeout(() => void addRecent(c), 1500);
   renderer.setImage(c);
+  state.stampDate = new Date();
   state.loaded = true;
   state.params = cloneParams(DEFAULTS);
   state.activePreset = null;
@@ -627,6 +650,11 @@ function tabPresets(): void {
     b.addEventListener('click', fn);
     to.append(b);
   };
+  const stampBtn = h('button', 'btn small', '');
+  const stampLabel = () => { stampBtn.textContent = t('stamp') + ': ' + t('stamp.' + state.stamp); };
+  stampLabel();
+  stampBtn.addEventListener('click', () => { cycleStamp(); stampLabel(); });
+  acts.append(stampBtn);
   add(t('savePreset'), () => {
     const name = (prompt(t('namePrompt'), '') ?? '').trim().slice(0, 40);
     if (!name) return;
@@ -673,12 +701,26 @@ async function shareOrDownload(blob: Blob, name: string, type: string): Promise<
   return 'downloaded';
 }
 
+async function exportBlob(): Promise<Blob> {
+  const blob = await renderer.exportJpeg(state.params, state.hasLut ? state.lutAmt : 0);
+  if (!state.stamp) return blob;
+  await stampReady();
+  const bmp = await createImageBitmap(blob);
+  const cv = document.createElement('canvas');
+  cv.width = bmp.width;
+  cv.height = bmp.height;
+  const ctx = cv.getContext('2d')!;
+  ctx.drawImage(bmp, 0, 0);
+  bmp.close();
+  drawStamp(ctx, cv.width, cv.height, state.stamp, state.stampDate);
+  return new Promise((resolve, reject) => cv.toBlob((b) => (b ? resolve(b) : reject(new Error('stamp'))), 'image/jpeg', 0.92));
+}
+
 async function saveImage(): Promise<void> {
   if (!state.loaded) return;
   btnSave.disabled = true;
   try {
-    const blob = await renderer.exportJpeg(state.params, state.hasLut ? state.lutAmt : 0);
-    const r = await shareOrDownload(blob, `preset-love-${Date.now()}.jpg`, 'image/jpeg');
+    const r = await shareOrDownload(await exportBlob(), `preset-love-${Date.now()}.jpg`, 'image/jpeg');
     if (r === 'shared') toast(t('saved'));
     else if (r === 'downloaded') toast(t('downloaded'));
   } catch {
@@ -731,7 +773,8 @@ async function importLut(file: File): Promise<void> {
 // Menu nút + và ảnh gần đây
 const addMenu = $('addMenu');
 const recentMenu = $('recentMenu');
-const closeMenus = () => { addMenu.hidden = true; recentMenu.hidden = true; };
+const saveMenu = $('saveMenu');
+const closeMenus = () => { addMenu.hidden = true; recentMenu.hidden = true; saveMenu.hidden = true; };
 $('btnAdd').addEventListener('click', (e) => {
   e.stopPropagation();
   const open = addMenu.hidden;
@@ -784,7 +827,14 @@ $('btnRecent').addEventListener('click', async (e) => {
 document.addEventListener('click', closeMenus);
 $('btnOpen').addEventListener('click', () => fileIn.click());
 $('btnChoose').addEventListener('click', () => fileIn.click());
-btnSave.addEventListener('click', saveImage);
+btnSave.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const open = saveMenu.hidden;
+  closeMenus();
+  saveMenu.hidden = !open;
+});
+$('btnSaveDevice').addEventListener('click', () => void saveImage());
+$('btnShare').addEventListener('click', () => void saveImage());
 
 fileIn.addEventListener('change', () => {
   const f = fileIn.files?.[0];
@@ -868,6 +918,8 @@ const camera = new Camera({
   presets: () => allPresets(),
   t,
   toast,
+  cycleStamp,
+  stampMode: () => state.stamp,
   onCapture: (frameCanvas, params, presetId) => {
     setSource(fitToCanvas(frameCanvas, frameCanvas.width, frameCanvas.height));
     state.params = params;

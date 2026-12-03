@@ -1,6 +1,7 @@
 // Camera trực tiếp như một máy ảnh nhỏ: bộ lọc thời gian thực, zoom, đổi ống kính (siêu rộng), tỉ lệ khung,
 // lưới 9 ô và hẹn giờ. Ảnh chụp chuyển sang phần chỉnh ảnh cùng bộ lọc đang chọn.
 import { Renderer } from './renderer';
+import { stampLines } from './stamp';
 import { DEFAULTS, Params, cloneParams, mixParams } from './params';
 
 export interface CamPreset {
@@ -14,6 +15,9 @@ export interface CameraHooks {
   presets: () => CamPreset[];
   t: (key: string) => string;
   toast: (msg: string) => void;
+  /** Đổi kiểu dấu ngày giờ, trả về kiểu mới (0 tắt, 1 VHS, 2 phim). */
+  cycleStamp: () => number;
+  stampMode: () => number;
   /** Ảnh gốc (chưa lọc) vừa chụp, cùng bộ lọc đang chọn. */
   onCapture: (frame: HTMLCanvasElement, params: Params, presetId: string | null) => void;
 }
@@ -41,6 +45,8 @@ export class Camera {
   private countEl = $<HTMLElement>('camCount');
   private ratioBtn = $<HTMLElement>('camRatio');
   private timerBtn = $<HTMLElement>('camTimer');
+  private stampBtn = $<HTMLElement>('camStamp');
+  private stampEl = $<HTMLElement>('camStampText');
   private gridBtn = $<HTMLElement>('camGridBtn');
   private zoomEl = $<HTMLElement>('camZoom');
   private r: Renderer | null = null;
@@ -74,6 +80,10 @@ export class Camera {
     });
     this.timerBtn.addEventListener('click', () => {
       this.timerIdx = (this.timerIdx + 1) % TIMERS.length;
+      this.updateTools();
+    });
+    this.stampBtn.addEventListener('click', () => {
+      this.hooks.cycleStamp();
       this.updateTools();
     });
     this.gridBtn.addEventListener('click', () => {
@@ -216,6 +226,12 @@ export class Camera {
     this.timerBtn.dataset.s = secs ? `${secs}s` : '';
     this.timerBtn.classList.toggle('on', secs > 0);
     this.gridBtn.classList.toggle('on', !this.gridEl.hasAttribute('hidden'));
+    const mode = this.hooks.stampMode();
+    this.stampBtn.classList.toggle('on', mode > 0);
+    const lines = stampLines(mode, new Date());
+    this.stampEl.hidden = !lines.length;
+    this.stampEl.dataset.mode = String(mode);
+    this.stampEl.textContent = lines.join('\n');
   }
 
   /** Vùng cắt (theo tỉ lệ 0..1 của khung hình gốc) cho tỉ lệ khung và mức zoom hiện tại. */

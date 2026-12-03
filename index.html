@@ -39,7 +39,13 @@
         <b class="brand">Preset Love</b>
         <div class="top-actions">
           <button id="btnLang" class="link" aria-label="Language">VI</button>
-          <button id="btnSave" class="btn primary" data-i18n="save" disabled>Lưu</button>
+          <div class="add">
+            <button id="btnSave" class="btn primary" data-i18n="save" disabled>Lưu</button>
+            <div id="saveMenu" class="menu right" hidden>
+              <button id="btnSaveDevice" data-i18n="saveDevice">Lưu vào máy</button>
+              <button id="btnShare" data-i18n="shareApps">Gửi Instagram, tin nhắn…</button>
+            </div>
+          </div>
         </div>
       </header>
 
@@ -54,6 +60,7 @@
         </div>
         <div class="frame" id="frame" hidden>
           <canvas id="view"></canvas>
+          <canvas id="stampView"></canvas>
           <div class="split" id="split" hidden>
             <span class="tagL" data-i18n="before">Gốc</span>
             <span class="tagR" data-i18n="after">Đã chỉnh</span>
@@ -95,6 +102,9 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16" /></svg>
             </button>
             <button id="camRatio" class="link" data-i18n-title="camRatio" title="Tỉ lệ khung">Auto</button>
+            <button id="camStamp" class="link" data-i18n-title="stamp" title="Dấu ngày giờ">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3.5v3M15 3.5v3" /></svg>
+            </button>
             <button id="camTimer" class="link icon" data-i18n-title="camTimer" title="Hẹn giờ">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7" /><path d="M12 9.5V13l2.2 1.4M10 3.5h4" /></svg>
             </button>
@@ -106,6 +116,7 @@
         <div class="cam-stage" id="camStage">
           <div class="cam-view">
             <canvas id="camView"></canvas>
+            <div id="camStampText" hidden></div>
             <svg id="camGrid" viewBox="0 0 3 3" preserveAspectRatio="none" aria-hidden="true" hidden><path d="M1 0v3M2 0v3M0 1h3M0 2h3" vector-effect="non-scaling-stroke" /></svg>
           </div>
           <div class="cam-zoom" id="camZoom"></div>

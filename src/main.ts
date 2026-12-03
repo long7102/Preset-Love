@@ -94,6 +94,29 @@ function toast(msg: string): void {
   toastTimer = window.setTimeout(() => el.classList.remove('show'), 2000);
 }
 
+// Vòng quay chờ: chỉ hiện nếu việc kéo dài > 150ms để không nháy khi ảnh nhỏ
+let busyDepth = 0;
+let busyTimer = 0;
+async function withBusy<T>(label: string, fn: () => Promise<T>): Promise<T> {
+  const el = $('busy');
+  busyDepth++;
+  if (busyDepth === 1) {
+    $('busyText').textContent = label;
+    busyTimer = window.setTimeout(() => el.classList.add('show'), 150);
+  }
+  // nhường 2 khung hình để trình duyệt kịp vẽ vòng quay trước khi việc nặng chạy
+  await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+  try {
+    return await fn();
+  } finally {
+    busyDepth--;
+    if (busyDepth === 0) {
+      clearTimeout(busyTimer);
+      el.classList.remove('show');
+    }
+  }
+}
+
 // ---------- Renderer ----------
 let renderer: Renderer;
 let thumbR: Renderer;
@@ -302,7 +325,7 @@ function failMessage(file: File): string {
 
 async function loadFile(file: File): Promise<void> {
   try {
-    setSource(await decodeFile(file));
+    await withBusy(t('busyLoad'), async () => setSource(await decodeFile(file)));
   } catch (e) {
     console.error('Không mở được ảnh', file.name, file.type, file.size, e);
     toast(failMessage(file));
@@ -351,9 +374,11 @@ async function loadFiles(files: File[]): Promise<void> {
     return;
   }
   const out: HTMLCanvasElement[] = [];
-  for (const f of files.slice(0, 12)) {
+  const list = files.slice(0, 12);
+  for (const [i, f] of list.entries()) {
     try {
-      out.push(await decodeFile(f));
+      $('busyText').textContent = `${t('busyLoad')} ${i + 1}/${list.length}`;
+      out.push(await withBusy(`${t('busyLoad')} ${i + 1}/${list.length}`, () => decodeFile(f)));
     } catch (e) {
       console.error('Không mở được ảnh', f.name, f.type, f.size, e);
       toast(failMessage(f));
@@ -1034,7 +1059,7 @@ async function saveAll(): Promise<void> {
     const files: File[] = [];
     for (const [i, c] of batch.entries()) {
       renderer.setImage(c);
-      files.push(new File([await exportBlob()], `preset-love-${Date.now()}-${i + 1}.jpg`, { type: 'image/jpeg' }));
+      files.push(new File([await withBusy(`${t('busySave')} ${i + 1}/${batch.length}`, exportBlob)], `preset-love-${Date.now()}-${i + 1}.jpg`, { type: 'image/jpeg' }));
     }
     renderer.setImage(batch[batchIdx]);
     try {
@@ -1069,7 +1094,7 @@ async function saveAll(): Promise<void> {
 async function previewSocial(): Promise<void> {
   if (!state.loaded) return;
   try {
-    const url = URL.createObjectURL(await exportBlob());
+    const url = URL.createObjectURL(await withBusy(t('busySave'), exportBlob));
     showSocial(url, t, () => URL.revokeObjectURL(url));
   } catch {
     toast(t('saveFail'));
@@ -1082,7 +1107,7 @@ async function saveImage(): Promise<void> {
   if (!state.loaded) return;
   btnSave.disabled = true;
   try {
-    const r = await shareOrDownload(await exportBlob(), `preset-love-${Date.now()}.jpg`, 'image/jpeg');
+    const r = await shareOrDownload(await withBusy(t('busySave'), exportBlob), `preset-love-${Date.now()}.jpg`, 'image/jpeg');
     if (r === 'shared') toast(t('saved'));
     else if (r === 'downloaded') toast(t('downloaded'));
   } catch {

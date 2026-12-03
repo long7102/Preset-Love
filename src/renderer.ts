@@ -154,6 +154,9 @@ void main() {
   vec2 gp = floor(vUv * vec2(uAspect * 900.0, 900.0));
   c += (hash(gp) - 0.5) * uGrain * 0.22;
 
+  // dither ±0.5 bậc 8-bit theo từng điểm ảnh: chống sọc bậc màu ở vùng trời/da mịn
+  float dn = hash(gl_FragCoord.xy) + hash(gl_FragCoord.xy + 17.3) - 1.0;
+  c += dn * (0.75 / 255.0);
   outColor = vec4(clamp(c, 0.0, 1.0), 1.0);
 }`;
 

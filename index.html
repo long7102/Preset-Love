@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#121018" />
+    <meta name="description" content="Preset Love - chỉnh màu ảnh với preset phim, aesthetic và đen trắng." />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Preset Love" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+    <title>Preset Love</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="top">
+        <div class="brand"><span class="heart">♥</span><b>Preset Love</b></div>
+        <div class="top-actions">
+          <button id="btnLang" class="chip" aria-label="Language">VI</button>
+          <button id="btnOpen" class="btn" data-i18n="open">Mở ảnh</button>
+          <button id="btnSave" class="btn primary" data-i18n="save" disabled>Lưu</button>
+        </div>
+      </header>
+
+      <main class="stage" id="stage">
+        <div class="empty" id="empty">
+          <div class="empty-heart">♥</div>
+          <h1 data-i18n="chooseTitle">Chọn một tấm ảnh để bắt đầu</h1>
+          <p data-i18n="chooseHint"></p>
+          <div class="empty-actions">
+            <button id="btnChoose" class="btn primary big" data-i18n="chooseBtn">Chọn ảnh</button>
+            <button id="btnSample" class="btn big" data-i18n="sample">Dùng ảnh mẫu</button>
+          </div>
+        </div>
+        <canvas id="view" hidden></canvas>
+        <div class="stage-tools" id="stageTools" hidden>
+          <button id="btnCompare" class="tool" data-i18n-title="compare" title="Giữ để xem ảnh gốc">◐</button>
+          <button id="btnPick" class="tool" data-i18n-title="pick" title="Chấm màu">⌖</button>
+          <button id="btnReset" class="tool" data-i18n-title="reset" title="Đặt lại">↺</button>
+        </div>
+      </main>
+
+      <section class="panel disabled" id="panel">
+        <nav class="tabs" id="tabs"></nav>
+        <div class="tabbody" id="tabbody"></div>
+      </section>
+
+      <input type="file" id="file" accept="image/*" hidden />
+      <input type="file" id="lutFile" accept=".cube,text/plain" hidden />
+      <input type="file" id="presetFile" accept=".json,application/json" hidden />
+      <div id="toast" role="status"></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

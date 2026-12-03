@@ -1,0 +1,697 @@
+import './style.css';
+import { Renderer } from './renderer';
+import {
+  BAND_COLORS, COLOR, Ctl, DEFAULTS, FX, LIGHT, NumKey, Params,
+  cloneParams, mixParams, sanitizeParams,
+} from './params';
+import { PRESETS, presetToParams } from './presets';
+import { parseCube } from './lut';
+import { extractPalette } from './palette';
+import { getLang, setLang, t } from './i18n';
+
+// ---------- Trạng thái ----------
+interface UserPreset { id: string; name: string; p: Params }
+
+const state = {
+  params: cloneParams(DEFAULTS),
+  activePreset: null as string | null,
+  intensity: 1,
+  hasLut: false,
+  lutAmt: 1,
+  bypass: false,
+  pickMode: false,
+  loaded: false,
+  tab: 'presets',
+  cat: 'all',
+  band: 0,
+  picked: '#ff7aa8',
+  palette: [] as string[],
+  userPresets: loadUserPresets(),
+};
+
+function loadUserPresets(): UserPreset[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem('pl.presets') ?? '[]');
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((x) => x && typeof x.name === 'string')
+      .map((x, i) => ({ id: 'u' + i + '-' + Date.now(), name: String(x.name).slice(0, 40), p: sanitizeParams(x.p) }));
+  } catch {
+    return [];
+  }
+}
+function saveUserPresets(): void {
+  try {
+    localStorage.setItem('pl.presets', JSON.stringify(state.userPresets.map(({ name, p }) => ({ name, p }))));
+  } catch {
+    /* ignore */
+  }
+}
+
+// ---------- DOM ----------
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const stage = $('stage');
+const view = $<HTMLCanvasElement>('view');
+const emptyEl = $('empty');
+const tools = $('stageTools');
+const panel = $('panel');
+const tabsEl = $('tabs');
+const bodyEl = $('tabbody');
+const fileIn = $<HTMLInputElement>('file');
+const lutIn = $<HTMLInputElement>('lutFile');
+const presetIn = $<HTMLInputElement>('presetFile');
+const btnSave = $<HTMLButtonElement>('btnSave');
+const btnPick = $('btnPick');
+
+function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+let toastTimer = 0;
+function toast(msg: string): void {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+// ---------- Renderer ----------
+let renderer: Renderer;
+let thumbR: Renderer;
+try {
+  renderer = new Renderer(view);
+  thumbR = new Renderer(document.createElement('canvas'));
+} catch {
+  emptyEl.querySelector('h1')!.textContent = t('noWebgl');
+  throw new Error('webgl2-unavailable');
+}
+
+let raf = 0;
+function render(): void {
+  if (!state.loaded) return;
+  renderer.draw(state.params, { bypass: state.bypass, lutAmt: state.hasLut ? state.lutAmt : 0 });
+}
+function schedule(): void {
+  if (raf) return;
+  raf = requestAnimationFrame(() => {
+    raf = 0;
+    render();
+  });
+}
+
+function layout(): void {
+  if (!state.loaded) return;
+  const pad = 10;
+  const bw = stage.clientWidth - pad * 2;
+  const bh = stage.clientHeight - pad * 2;
+  if (bw <= 0 || bh <= 0) return;
+  const ar = renderer.imgW / renderer.imgH;
+  let w = bw;
+  let hh = w / ar;
+  if (hh > bh) { hh = bh; w = hh * ar; }
+  view.style.width = `${Math.floor(w)}px`;
+  view.style.height = `${Math.floor(hh)}px`;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let pw = Math.round(w * dpr);
+  let ph = Math.round(hh * dpr);
+  const cap = 2048 / Math.max(pw, ph);
+  if (cap < 1) { pw = Math.round(pw * cap); ph = Math.round(ph * cap); }
+  renderer.resize(Math.max(1, pw), Math.max(1, ph));
+  render();
+}
+new ResizeObserver(layout).observe(stage);
+
+// ---------- Nạp ảnh ----------
+const MAX_SIDE = 4096;
+
+function fitToCanvas(img: CanvasImageSource, w: number, hgt: number): HTMLCanvasElement {
+  const limit = Math.min(MAX_SIDE, renderer.maxTextureSize);
+  const s = Math.min(1, limit / Math.max(w, hgt));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w * s));
+  c.height = Math.max(1, Math.round(hgt * s));
+  c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+  return c;
+}
+
+async function loadFile(file: File): Promise<void> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    setSource(fitToCanvas(img, img.naturalWidth, img.naturalHeight));
+  } catch {
+    toast(t('loadFail'));
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function sampleCanvas(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = 1200;
+  c.height = 800;
+  const g = c.getContext('2d')!;
+  const sky = g.createLinearGradient(0, 0, 0, 520);
+  sky.addColorStop(0, '#3f78c8');
+  sky.addColorStop(0.65, '#9cc9ee');
+  sky.addColorStop(1, '#ffd9a8');
+  g.fillStyle = sky;
+  g.fillRect(0, 0, 1200, 800);
+  const sun = g.createRadialGradient(900, 330, 10, 900, 330, 160);
+  sun.addColorStop(0, '#fffbe0');
+  sun.addColorStop(0.3, '#ffd36b');
+  sun.addColorStop(1, 'rgba(255,200,120,0)');
+  g.fillStyle = sun;
+  g.fillRect(600, 100, 600, 500);
+  g.fillStyle = '#ffffff';
+  for (const [x, y, r] of [[200, 140, 50], [260, 130, 64], [330, 150, 46], [620, 90, 40], [680, 84, 54]]) {
+    g.globalAlpha = 0.9;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+  g.globalAlpha = 1;
+  g.fillStyle = '#5d8f7c';
+  g.beginPath(); g.moveTo(0, 520); g.quadraticCurveTo(300, 380, 600, 500); g.quadraticCurveTo(900, 420, 1200, 520); g.lineTo(1200, 800); g.lineTo(0, 800); g.fill();
+  g.fillStyle = '#4fa152';
+  g.beginPath(); g.moveTo(0, 600); g.quadraticCurveTo(400, 500, 800, 610); g.quadraticCurveTo(1000, 560, 1200, 620); g.lineTo(1200, 800); g.lineTo(0, 800); g.fill();
+  g.fillStyle = '#2d83b8';
+  g.fillRect(0, 700, 1200, 100);
+  g.fillStyle = '#d6453d';
+  g.fillRect(180, 520, 150, 100);
+  g.fillStyle = '#7a2f2b';
+  g.beginPath(); g.moveTo(165, 522); g.lineTo(255, 450); g.lineTo(345, 522); g.fill();
+  g.fillStyle = '#f2d16b';
+  g.fillRect(235, 560, 40, 60);
+  for (let i = 0; i < 60; i++) {
+    const x = 380 + ((i * 97) % 760);
+    const y = 600 + ((i * 53) % 90);
+    g.fillStyle = ['#ff7aa8', '#ffd84a', '#ffffff', '#b07bff'][i % 4];
+    g.beginPath(); g.arc(x, y, 7, 0, Math.PI * 2); g.fill();
+  }
+  g.fillStyle = '#e8b896';
+  g.beginPath(); g.arc(1010, 640, 34, 0, Math.PI * 2); g.fill();
+  return c;
+}
+
+function setSource(c: HTMLCanvasElement): void {
+  renderer.setImage(c);
+  state.loaded = true;
+  state.params = cloneParams(DEFAULTS);
+  state.activePreset = null;
+  state.hasLut = false;
+  renderer.setLut(null);
+  state.palette = extractPalette(c, 6);
+  if (state.palette[0]) state.picked = state.palette[0];
+
+  // ảnh thu nhỏ cho thumbnail preset
+  const tw = 192;
+  const sc = tw / Math.max(c.width, c.height);
+  const small = document.createElement('canvas');
+  small.width = Math.max(1, Math.round(c.width * sc));
+  small.height = Math.max(1, Math.round(c.height * sc));
+  small.getContext('2d')!.drawImage(c, 0, 0, small.width, small.height);
+  thumbR.setImage(small);
+  thumbR.resize(small.width, small.height);
+
+  emptyEl.hidden = true;
+  view.hidden = false;
+  tools.hidden = false;
+  panel.classList.remove('disabled');
+  btnSave.disabled = false;
+  layout();
+  showTab(state.tab);
+}
+
+// ---------- Preset ----------
+function allPresets(): { id: string; name: string; cat: string; p: Params; mine: boolean }[] {
+  const lang = getLang();
+  const builtin = PRESETS.map((x) => ({ id: x.id, name: lang === 'vi' ? x.vi : x.en, cat: x.cat as string, p: presetToParams(x.p), mine: false }));
+  const mine = state.userPresets.map((u) => ({ id: u.id, name: u.name, cat: 'mine', p: u.p, mine: true }));
+  return [...builtin, ...mine];
+}
+
+function applyPreset(id: string | null): void {
+  state.activePreset = id;
+  if (!id) {
+    state.params = cloneParams(DEFAULTS);
+  } else {
+    const found = allPresets().find((x) => x.id === id);
+    if (!found) return;
+    state.params = mixParams(DEFAULTS, found.p, state.intensity);
+  }
+  schedule();
+  document.querySelectorAll<HTMLElement>('.thumb').forEach((el) => el.classList.toggle('active', el.dataset.id === (id ?? '')));
+}
+
+function paintThumb(cv: HTMLCanvasElement, p: Params): void {
+  thumbR.draw(p, {});
+  const s = thumbR.canvas;
+  const side = Math.min(s.width, s.height);
+  const ctx = cv.getContext('2d')!;
+  ctx.drawImage(s, (s.width - side) / 2, (s.height - side) / 2, side, side, 0, 0, cv.width, cv.height);
+}
+
+// ---------- Thành phần UI ----------
+function slider(opts: {
+  label: string; min: number; max: number; get: () => number; set: (v: number) => void; def: number;
+}): HTMLElement {
+  const row = h('div', 'row');
+  const lab = h('label');
+  lab.append(h('span', '', opts.label));
+  const out = h('button', 'val');
+  out.type = 'button';
+  const input = h('input');
+  input.type = 'range';
+  input.min = String(Math.round(opts.min * 100));
+  input.max = String(Math.round(opts.max * 100));
+  input.step = '1';
+  const sync = () => {
+    const v = Math.round(opts.get() * 100);
+    input.value = String(v);
+    out.textContent = String(v);
+  };
+  sync();
+  input.addEventListener('input', () => {
+    opts.set(Number(input.value) / 100);
+    out.textContent = input.value;
+    schedule();
+  });
+  out.addEventListener('click', () => {
+    opts.set(opts.def);
+    sync();
+    schedule();
+  });
+  lab.append(out);
+  row.append(lab, input);
+  return row;
+}
+
+function ctlSliders(list: Ctl[]): HTMLElement[] {
+  return list.map((c) =>
+    slider({
+      label: t('p.' + c.key), min: c.min, max: c.max, def: DEFAULTS[c.key],
+      get: () => state.params[c.key],
+      set: (v) => { state.params[c.key] = v; },
+    }),
+  );
+}
+
+function colorInput(value: string, onChange: (hex: string) => void): HTMLInputElement {
+  const i = h('input', 'color');
+  i.type = 'color';
+  i.value = value;
+  i.addEventListener('input', () => onChange(i.value));
+  return i;
+}
+
+async function copyText(text: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(t('copied') + ' ' + text);
+  } catch {
+    toast(text);
+  }
+}
+
+// ---------- Các tab ----------
+const TABS = ['presets', 'light', 'color', 'hsl', 'tone', 'fx', 'palette'];
+
+function buildTabs(): void {
+  tabsEl.textContent = '';
+  for (const id of TABS) {
+    const b = h('button', 'tab' + (id === state.tab ? ' active' : ''), t('tab.' + id));
+    b.addEventListener('click', () => showTab(id));
+    tabsEl.append(b);
+  }
+}
+
+function showTab(id: string): void {
+  state.tab = id;
+  buildTabs();
+  bodyEl.textContent = '';
+  bodyEl.scrollTop = 0;
+  if (!state.loaded) return;
+  const builders: Record<string, () => void> = {
+    presets: tabPresets, light: tabLight, color: tabColor, hsl: tabHsl, tone: tabTone, fx: tabFx, palette: tabPalette,
+  };
+  builders[id]();
+}
+
+function tabLight(): void {
+  bodyEl.append(...ctlSliders(LIGHT));
+}
+function tabColor(): void {
+  bodyEl.append(...ctlSliders(COLOR));
+}
+function tabFx(): void {
+  bodyEl.append(...ctlSliders(FX));
+}
+
+function tabHsl(): void {
+  const bands = h('div', 'bands');
+  BAND_COLORS.forEach((col, i) => {
+    const b = h('button', 'band' + (i === state.band ? ' active' : ''));
+    b.style.setProperty('--c', col);
+    b.title = t('band.' + i);
+    b.setAttribute('aria-label', t('band.' + i));
+    b.addEventListener('click', () => { state.band = i; showTab('hsl'); });
+    bands.append(b);
+  });
+  bodyEl.append(bands, h('div', 'bandname', t('band.' + state.band)));
+  const i = state.band;
+  const make = (label: string, offset: number) =>
+    slider({
+      label, min: -1, max: 1, def: 0,
+      get: () => state.params.hsl[offset + i],
+      set: (v) => { state.params.hsl[offset + i] = v; },
+    });
+  bodyEl.append(make(t('hue'), 0), make(t('sat'), 8), make(t('lum'), 16));
+}
+
+function tabTone(): void {
+  const mk = (key: 'shadowColor' | 'highlightColor', amt: NumKey) => {
+    const head = h('div', 'colorhead');
+    head.append(h('span', '', t(key)), colorInput(state.params[key], (hex) => { state.params[key] = hex; schedule(); }));
+    bodyEl.append(head);
+    bodyEl.append(
+      slider({
+        label: t('p.' + amt), min: 0, max: 1, def: 0,
+        get: () => state.params[amt], set: (v) => { state.params[amt] = v; },
+      }),
+    );
+  };
+  mk('shadowColor', 'shadowAmt');
+  mk('highlightColor', 'highlightAmt');
+  bodyEl.append(
+    slider({
+      label: t('p.balance'), min: -1, max: 1, def: 0,
+      get: () => state.params.balance, set: (v) => { state.params.balance = v; },
+    }),
+  );
+}
+
+function tabPalette(): void {
+  bodyEl.append(h('p', 'hint', t('paletteHint')));
+  bodyEl.append(h('div', 'subtitle', t('paletteTitle')));
+  const sw = h('div', 'swatches');
+  for (const hex of state.palette) {
+    const b = h('button', 'swatch');
+    b.style.background = hex;
+    b.title = hex;
+    b.addEventListener('click', () => { state.picked = hex; showTab('palette'); });
+    sw.append(b);
+  }
+  bodyEl.append(sw);
+
+  bodyEl.append(h('div', 'subtitle', t('pickedTitle')));
+  const cur = h('div', 'picked');
+  const big = h('div', 'bigswatch');
+  big.style.background = state.picked;
+  const hexBtn = h('button', 'btn small', state.picked.toUpperCase());
+  hexBtn.addEventListener('click', () => copyText(state.picked));
+  const chooser = colorInput(state.picked, (hex) => {
+    state.picked = hex;
+    big.style.background = hex;
+    hexBtn.textContent = hex.toUpperCase();
+  });
+  cur.append(big, hexBtn, chooser);
+  bodyEl.append(cur);
+
+  const acts = h('div', 'actions');
+  const toS = h('button', 'btn small', t('toShadow'));
+  toS.addEventListener('click', () => {
+    state.params.shadowColor = state.picked;
+    if (state.params.shadowAmt < 0.2) state.params.shadowAmt = 0.4;
+    schedule();
+    toast(t('toShadow'));
+  });
+  const toH = h('button', 'btn small', t('toHighlight'));
+  toH.addEventListener('click', () => {
+    state.params.highlightColor = state.picked;
+    if (state.params.highlightAmt < 0.2) state.params.highlightAmt = 0.4;
+    schedule();
+    toast(t('toHighlight'));
+  });
+  acts.append(toS, toH);
+  bodyEl.append(acts);
+}
+
+let thumbsEl: HTMLElement | null = null;
+
+function fillThumbs(): void {
+  if (!thumbsEl) return;
+  thumbsEl.textContent = '';
+  const none = h('button', 'thumb' + (state.activePreset === null ? ' active' : ''));
+  none.dataset.id = '';
+  const nc = h('canvas');
+  nc.width = nc.height = 120;
+  none.append(nc, h('span', '', t('none')));
+  paintThumb(nc, DEFAULTS);
+  none.addEventListener('click', () => applyPreset(null));
+  if (state.cat === 'all') thumbsEl.append(none);
+
+  const list = allPresets().filter((x) => state.cat === 'all' || x.cat === state.cat);
+  if (state.cat === 'mine' && list.length === 0) thumbsEl.append(h('p', 'hint', t('noMine')));
+  for (const pr of list) {
+    const b = h('button', 'thumb' + (pr.id === state.activePreset ? ' active' : ''));
+    b.dataset.id = pr.id;
+    const cv = h('canvas');
+    cv.width = cv.height = 120;
+    b.append(cv, h('span', '', pr.name));
+    paintThumb(cv, pr.p);
+    b.addEventListener('click', () => applyPreset(pr.id));
+    if (pr.mine) {
+      const del = h('span', 'del', '×');
+      del.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        if (!confirm(t('deletePreset'))) return;
+        state.userPresets = state.userPresets.filter((u) => u.id !== pr.id);
+        if (state.activePreset === pr.id) state.activePreset = null;
+        saveUserPresets();
+        fillThumbs();
+      });
+      b.append(del);
+    }
+    thumbsEl.append(b);
+  }
+}
+
+function tabPresets(): void {
+  const cats = h('div', 'cats');
+  for (const c of ['all', 'film', 'aesthetic', 'bw', 'mine']) {
+    const b = h('button', 'chip' + (state.cat === c ? ' active' : ''), t('cat.' + c));
+    b.addEventListener('click', () => { state.cat = c; showTab('presets'); });
+    cats.append(b);
+  }
+  thumbsEl = h('div', 'thumbs');
+  bodyEl.append(cats, thumbsEl);
+  fillThumbs();
+
+  bodyEl.append(
+    slider({
+      label: t('intensity'), min: 0, max: 1, def: 1,
+      get: () => state.intensity,
+      set: (v) => { state.intensity = v; if (state.activePreset) applyPreset(state.activePreset); },
+    }),
+  );
+
+  if (state.hasLut) {
+    bodyEl.append(
+      slider({ label: t('lutStrength'), min: 0, max: 1, def: 1, get: () => state.lutAmt, set: (v) => { state.lutAmt = v; } }),
+    );
+  }
+
+  const acts = h('div', 'actions');
+  const add = (label: string, fn: () => void) => {
+    const b = h('button', 'btn small', label);
+    b.addEventListener('click', fn);
+    acts.append(b);
+  };
+  add(t('savePreset'), () => {
+    const name = (prompt(t('namePrompt'), '') ?? '').trim().slice(0, 40);
+    if (!name) return;
+    state.userPresets.push({ id: 'u' + Date.now(), name, p: cloneParams(state.params) });
+    saveUserPresets();
+    state.cat = 'mine';
+    toast(t('presetSaved'));
+    showTab('presets');
+  });
+  add(t('importLut'), () => lutIn.click());
+  if (state.hasLut) {
+    add(t('lutRemove'), () => {
+      renderer.setLut(null);
+      state.hasLut = false;
+      schedule();
+      showTab('presets');
+    });
+  }
+  if (state.userPresets.length) add(t('exportPresets'), exportPresets);
+  add(t('importPresets'), () => presetIn.click());
+  bodyEl.append(acts);
+}
+
+// ---------- Xuất / nhập ----------
+async function shareOrDownload(blob: Blob, name: string, type: string): Promise<'shared' | 'downloaded' | 'cancel'> {
+  const file = new File([blob], name, { type });
+  try {
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file] });
+      return 'shared';
+    }
+  } catch (e) {
+    if ((e as DOMException).name === 'AbortError') return 'cancel';
+  }
+  const a = h('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  return 'downloaded';
+}
+
+async function saveImage(): Promise<void> {
+  if (!state.loaded) return;
+  btnSave.disabled = true;
+  try {
+    const blob = await renderer.exportJpeg(state.params, state.hasLut ? state.lutAmt : 0);
+    const r = await shareOrDownload(blob, `preset-love-${Date.now()}.jpg`, 'image/jpeg');
+    if (r === 'shared') toast(t('saved'));
+    else if (r === 'downloaded') toast(t('downloaded'));
+  } catch {
+    toast(t('saveFail'));
+  } finally {
+    btnSave.disabled = false;
+    layout();
+  }
+}
+
+async function exportPresets(): Promise<void> {
+  const data = JSON.stringify(state.userPresets.map(({ name, p }) => ({ name, p })), null, 2);
+  await shareOrDownload(new Blob([data], { type: 'application/json' }), 'preset-love-presets.json', 'application/json');
+}
+
+async function importPresets(file: File): Promise<void> {
+  try {
+    const raw = JSON.parse(await file.text());
+    if (!Array.isArray(raw)) throw new Error('bad');
+    let n = 0;
+    for (const x of raw.slice(0, 100)) {
+      if (!x || typeof x.name !== 'string') continue;
+      state.userPresets.push({ id: 'u' + Date.now() + '-' + n, name: x.name.slice(0, 40), p: sanitizeParams(x.p) });
+      n++;
+    }
+    if (!n) throw new Error('empty');
+    saveUserPresets();
+    state.cat = 'mine';
+    toast(t('importedPresets'));
+    showTab('presets');
+  } catch {
+    toast(t('importBad'));
+  }
+}
+
+async function importLut(file: File): Promise<void> {
+  try {
+    renderer.setLut(parseCube(await file.text()));
+    state.hasLut = true;
+    state.lutAmt = 1;
+    toast(t('lutLoaded'));
+    schedule();
+    showTab('presets');
+  } catch {
+    toast(t('lutBad'));
+  }
+}
+
+// ---------- Sự kiện ----------
+$('btnOpen').addEventListener('click', () => fileIn.click());
+$('btnChoose').addEventListener('click', () => fileIn.click());
+$('btnSample').addEventListener('click', () => setSource(sampleCanvas()));
+btnSave.addEventListener('click', saveImage);
+
+fileIn.addEventListener('change', () => {
+  const f = fileIn.files?.[0];
+  if (f) void loadFile(f);
+  fileIn.value = '';
+});
+lutIn.addEventListener('change', () => {
+  const f = lutIn.files?.[0];
+  if (f) void importLut(f);
+  lutIn.value = '';
+});
+presetIn.addEventListener('change', () => {
+  const f = presetIn.files?.[0];
+  if (f) void importPresets(f);
+  presetIn.value = '';
+});
+
+$('btnReset').addEventListener('click', () => {
+  state.params = cloneParams(DEFAULTS);
+  state.activePreset = null;
+  if (state.hasLut) { renderer.setLut(null); state.hasLut = false; }
+  schedule();
+  showTab(state.tab);
+  toast(t('resetDone'));
+});
+
+// Giữ để xem ảnh gốc
+function holdCompare(el: HTMLElement): void {
+  const on = (e: Event) => { if (state.pickMode && e.currentTarget === view) return; state.bypass = true; schedule(); };
+  const off = () => { if (!state.bypass) return; state.bypass = false; schedule(); };
+  el.addEventListener('pointerdown', on);
+  el.addEventListener('pointerup', off);
+  el.addEventListener('pointerleave', off);
+  el.addEventListener('pointercancel', off);
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+holdCompare($('btnCompare'));
+holdCompare(view);
+
+// Chấm màu
+btnPick.addEventListener('click', () => {
+  state.pickMode = !state.pickMode;
+  btnPick.classList.toggle('on', state.pickMode);
+  view.classList.toggle('picking', state.pickMode);
+  if (state.pickMode) toast(t('pickOn'));
+});
+view.addEventListener('click', (e) => {
+  if (!state.pickMode) return;
+  const r = view.getBoundingClientRect();
+  const x = ((e.clientX - r.left) / r.width) * view.width;
+  const y = ((e.clientY - r.top) / r.height) * view.height;
+  state.picked = renderer.pickOriginal(x, y);
+  state.pickMode = false;
+  btnPick.classList.remove('on');
+  view.classList.remove('picking');
+  toast(state.picked.toUpperCase());
+  showTab('palette');
+});
+
+// Ngôn ngữ
+function applyLang(): void {
+  document.querySelectorAll<HTMLElement>('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n!); });
+  document.querySelectorAll<HTMLElement>('[data-i18n-title]').forEach((el) => {
+    el.title = t(el.dataset.i18nTitle!);
+    el.setAttribute('aria-label', el.title);
+  });
+  $('btnLang').textContent = getLang().toUpperCase();
+  showTab(state.tab);
+}
+$('btnLang').addEventListener('click', () => {
+  setLang(getLang() === 'vi' ? 'en' : 'vi');
+  applyLang();
+});
+setLang(getLang());
+applyLang();
+
+// PWA
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => undefined);
+}

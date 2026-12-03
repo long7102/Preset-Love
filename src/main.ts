@@ -159,52 +159,6 @@ async function loadFile(file: File): Promise<void> {
   }
 }
 
-function sampleCanvas(): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = 1200;
-  c.height = 800;
-  const g = c.getContext('2d')!;
-  const sky = g.createLinearGradient(0, 0, 0, 520);
-  sky.addColorStop(0, '#3f78c8');
-  sky.addColorStop(0.65, '#9cc9ee');
-  sky.addColorStop(1, '#ffd9a8');
-  g.fillStyle = sky;
-  g.fillRect(0, 0, 1200, 800);
-  const sun = g.createRadialGradient(900, 330, 10, 900, 330, 160);
-  sun.addColorStop(0, '#fffbe0');
-  sun.addColorStop(0.3, '#ffd36b');
-  sun.addColorStop(1, 'rgba(255,200,120,0)');
-  g.fillStyle = sun;
-  g.fillRect(600, 100, 600, 500);
-  g.fillStyle = '#ffffff';
-  for (const [x, y, r] of [[200, 140, 50], [260, 130, 64], [330, 150, 46], [620, 90, 40], [680, 84, 54]]) {
-    g.globalAlpha = 0.9;
-    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
-  }
-  g.globalAlpha = 1;
-  g.fillStyle = '#5d8f7c';
-  g.beginPath(); g.moveTo(0, 520); g.quadraticCurveTo(300, 380, 600, 500); g.quadraticCurveTo(900, 420, 1200, 520); g.lineTo(1200, 800); g.lineTo(0, 800); g.fill();
-  g.fillStyle = '#4fa152';
-  g.beginPath(); g.moveTo(0, 600); g.quadraticCurveTo(400, 500, 800, 610); g.quadraticCurveTo(1000, 560, 1200, 620); g.lineTo(1200, 800); g.lineTo(0, 800); g.fill();
-  g.fillStyle = '#2d83b8';
-  g.fillRect(0, 700, 1200, 100);
-  g.fillStyle = '#d6453d';
-  g.fillRect(180, 520, 150, 100);
-  g.fillStyle = '#7a2f2b';
-  g.beginPath(); g.moveTo(165, 522); g.lineTo(255, 450); g.lineTo(345, 522); g.fill();
-  g.fillStyle = '#f2d16b';
-  g.fillRect(235, 560, 40, 60);
-  for (let i = 0; i < 60; i++) {
-    const x = 380 + ((i * 97) % 760);
-    const y = 600 + ((i * 53) % 90);
-    g.fillStyle = ['#ff7aa8', '#ffd84a', '#ffffff', '#b07bff'][i % 4];
-    g.beginPath(); g.arc(x, y, 7, 0, Math.PI * 2); g.fill();
-  }
-  g.fillStyle = '#e8b896';
-  g.beginPath(); g.arc(1010, 640, 34, 0, Math.PI * 2); g.fill();
-  return c;
-}
-
 function setSource(c: HTMLCanvasElement): void {
   renderer.setImage(c);
   state.loaded = true;
@@ -676,7 +630,6 @@ async function importLut(file: File): Promise<void> {
 // ---------- Sự kiện ----------
 $('btnOpen').addEventListener('click', () => fileIn.click());
 $('btnChoose').addEventListener('click', () => fileIn.click());
-$('btnSample').addEventListener('click', () => setSource(sampleCanvas()));
 btnSave.addEventListener('click', saveImage);
 
 fileIn.addEventListener('change', () => {

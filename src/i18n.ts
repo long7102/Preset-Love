@@ -5,7 +5,6 @@ export type Lang = 'vi' | 'en';
 const dict: Record<string, [string, string]> = {
   open: ['Mở ảnh', 'Open'],
   save: ['Lưu', 'Save'],
-  sample: ['Dùng ảnh mẫu', 'Try a sample'],
   chooseTitle: ['Chọn một tấm ảnh để bắt đầu', 'Choose a photo to start'],
   chooseHint: ['Ảnh được xử lý ngay trên máy bạn, không tải lên đâu cả.', 'Photos are processed on your device and never uploaded.'],
   chooseBtn: ['Chọn ảnh', 'Choose photo'],

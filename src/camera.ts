@@ -79,15 +79,7 @@ export class Camera {
 
   constructor(private hooks: CameraHooks) {
     $('camClose').addEventListener('click', () => this.close());
-    const setMode = (mode: 'photo' | 'booth' | 'video') => {
-      if (this.rec || this.boothRun) return;
-      this.videoMode = mode === 'video';
-      this.booth = mode === 'booth';
-      this.photoBtn.classList.toggle('on', mode === 'photo');
-      this.boothBtn.classList.toggle('on', mode === 'booth');
-      this.videoBtn.classList.toggle('on', mode === 'video');
-      this.shutter.dataset.mode = mode;
-    };
+    const setMode = (mode: 'photo' | 'booth' | 'video') => this.setMode(mode);
     this.photoBtn.addEventListener('click', () => setMode('photo'));
     this.boothBtn.addEventListener('click', () => setMode('booth'));
     this.videoBtn.addEventListener('click', () => setMode('video'));
@@ -132,7 +124,18 @@ export class Camera {
     return !this.root.hidden;
   }
 
-  async open(): Promise<void> {
+  private setMode(mode: 'photo' | 'booth' | 'video'): void {
+    if (this.rec || this.boothRun) return;
+    this.videoMode = mode === 'video';
+    this.booth = mode === 'booth';
+    this.photoBtn.classList.toggle('on', mode === 'photo');
+    this.boothBtn.classList.toggle('on', mode === 'booth');
+    this.videoBtn.classList.toggle('on', mode === 'video');
+    this.shutter.dataset.mode = mode;
+  }
+
+  async open(mode: 'photo' | 'booth' | 'video' = 'photo'): Promise<void> {
+    this.setMode(mode);
     this.root.hidden = false;
     this.shutter.disabled = true;
     try {

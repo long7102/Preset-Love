@@ -1221,6 +1221,9 @@ $('btnCollage').addEventListener('click', () => collage.open());
 $('btnGuide').addEventListener('click', () => showGuide(t));
 $('btnCamera').addEventListener('click', () => void camera.open());
 $('btnShoot').addEventListener('click', () => void camera.open());
+$('btnBoothHome').addEventListener('click', () => void camera.open('booth'));
+$('btnCollageHome').addEventListener('click', () => collage.open());
+$('btnBooth').addEventListener('click', () => void camera.open('booth'));
 
 // Ngôn ngữ
 function applyLang(): void {

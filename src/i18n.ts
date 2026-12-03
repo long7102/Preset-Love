@@ -41,7 +41,7 @@ const dict: Record<string, [string, string]> = {
   noRecent: ['Chưa có ảnh nào. Chọn hoặc chụp một tấm để bắt đầu.', 'Nothing yet. Choose or take a photo to start.'],
   add: ['Thêm ảnh', 'Add photo'],
   save: ['Lưu', 'Save'],
-  chooseTitle: ['Chọn một tấm ảnh để bắt đầu', 'Choose a photo to start'],
+  chooseTitle: ['Chọn kiểu ảnh. Xem ngay.', 'Pick a look. See it live.'],
   chooseHint: ['Ảnh được xử lý ngay trên máy bạn, không tải lên đâu cả.', 'Photos are processed on your device and never uploaded.'],
   chooseBtn: ['Chọn ảnh', 'Choose photo'],
   compare: ['So sánh trước và sau', 'Compare before and after'],

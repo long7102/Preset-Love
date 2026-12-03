@@ -66,7 +66,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
   height: 50px;
   padding: 0 16px;
 }
-.brand { justify-self: center; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 19px; font-weight: 300; font-style: italic; letter-spacing: 0.1em; color: var(--ivory); white-space: nowrap; }
+.brand { justify-self: center; font-family: 'Playfair Display', Georgia, serif; font-size: 19px; font-weight: 700; letter-spacing: -0.01em; color: var(--ivory); white-space: nowrap; }
 .top-left { display: flex; align-items: center; justify-self: start; }
 .top-actions { display: flex; align-items: center; justify-self: end; gap: 2px; }
 .link { padding: 10px 10px; color: var(--muted); font-size: 14px; }
@@ -101,9 +101,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
 #view { width: 100%; height: 100%; display: block; -webkit-touch-callout: none; }
 #view.picking { cursor: crosshair; }
 
-.empty { padding: 0 24px; max-width: 520px; width: 100%; }
-.empty h1 { margin: 0 0 12px; font-size: 32px; line-height: 1; font-weight: 700; font-stretch: 108%; letter-spacing: -0.035em; }
-.empty p { margin: 0 0 28px; color: var(--muted); font-size: 16px; line-height: 1.5; max-width: 34ch; }
+.empty { padding: 36px 28px 32px; max-width: 420px; width: calc(100% - 32px); background: var(--ivory); color: #14110b; border-radius: 22px; }
+.empty h1 { margin: 0 0 12px; font-size: 38px; line-height: 0.98; font-weight: 800; font-stretch: 104%; letter-spacing: -0.04em; text-wrap: balance; }
+.empty p { margin: 0 0 28px; color: #5d5849; font-size: 16px; line-height: 1.5; max-width: 34ch; }
+.empty .btn { background: #14110b; color: var(--ivory); }
+.empty .btn.primary { background: var(--amber); color: var(--amber-ink); }
 .empty-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 
 /* So sánh trước/sau */

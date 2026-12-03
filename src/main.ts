@@ -10,7 +10,7 @@ import { extractPalette } from './palette';
 import { getLang, setLang, t } from './i18n';
 import { Camera } from './camera';
 import { Collage } from './collage';
-import { STAMP_MODES, drawStamp, stampReady } from './stamp';
+import { drawStamp, stampReady } from './stamp';
 import { canisterSvg } from './film';
 import { guideSeen, showGuide } from './guide';
 import { addRecent, clearRecent, listRecent } from './history';
@@ -19,7 +19,7 @@ import { addRecent, clearRecent, listRecent } from './history';
 interface UserPreset { id: string; name: string; p: Params }
 
 const state = {
-  stamp: Math.min(STAMP_MODES - 1, Number(localStorage.getItem('pl.stamp')) || 0),
+  shot: false, // ảnh vừa chụp bằng camera trong app
   stampDate: new Date(),
   params: cloneParams(DEFAULTS),
   activePreset: null as string | null,
@@ -104,7 +104,6 @@ try {
   throw new Error('webgl2-unavailable');
 }
 
-if (state.stamp) void stampReady().then(() => { if (state.loaded) paintStamp(); });
 let raf = 0;
 const stampView = $<HTMLCanvasElement>('stampView');
 function paintStamp(): void {
@@ -113,19 +112,17 @@ function paintStamp(): void {
   if (stampView.width !== w || stampView.height !== hh) { stampView.width = w; stampView.height = hh; }
   const ctx = stampView.getContext('2d')!;
   ctx.clearRect(0, 0, w, hh);
-  drawStamp(ctx, w, hh, state.stamp, state.stampDate);
+  drawStamp(ctx, w, hh, stampMode(), state.stampDate);
 }
 function render(): void {
   if (!state.loaded) return;
   renderer.draw(state.params, { split: state.compare ? state.split : 0, lutAmt: state.hasLut ? state.lutAmt : 0 });
   paintStamp();
 }
-function cycleStamp(): number {
-  state.stamp = (state.stamp + 1) % STAMP_MODES;
-  localStorage.setItem('pl.stamp', String(state.stamp));
-  void stampReady().then(() => { if (state.loaded) paintStamp(); });
-  schedule();
-  return state.stamp;
+/** Kiểu dấu ngày giờ đang áp dụng: theo bộ lọc (VHS) hoặc ảnh chụp từ camera, còn lại không có. */
+function stampMode(): number {
+  const pr = state.activePreset ? PRESETS.find((x) => x.id === state.activePreset) : undefined;
+  return pr?.stamp || (state.shot ? 2 : 0);
 }
 function schedule(): void {
   if (raf) return;
@@ -177,7 +174,6 @@ async function loadFile(file: File): Promise<void> {
     img.src = url;
     await img.decode();
     setSource(fitToCanvas(img, img.naturalWidth, img.naturalHeight));
-    if (file.lastModified > 0) { state.stampDate = new Date(file.lastModified); paintStamp(); }
   } catch {
     toast(t('loadFail'));
   } finally {
@@ -192,6 +188,7 @@ function setSource(c: HTMLCanvasElement, record = true): void {
   if (record) setTimeout(() => void addRecent(c), 1500);
   renderer.setImage(c);
   state.stampDate = new Date();
+  state.shot = false;
   state.loaded = true;
   state.params = cloneParams(DEFAULTS);
   state.activePreset = null;
@@ -231,6 +228,8 @@ function allPresets(): { id: string; name: string; cat: string; p: Params; mine:
 
 function applyPreset(id: string | null): void {
   state.activePreset = id;
+  state.stampDate = new Date();
+  void stampReady().then(schedule);
   if (!id) {
     state.params = cloneParams(DEFAULTS);
   } else {
@@ -650,11 +649,6 @@ function tabPresets(): void {
     b.addEventListener('click', fn);
     to.append(b);
   };
-  const stampBtn = h('button', 'btn small', '');
-  const stampLabel = () => { stampBtn.textContent = t('stamp') + ': ' + t('stamp.' + state.stamp); };
-  stampLabel();
-  stampBtn.addEventListener('click', () => { cycleStamp(); stampLabel(); });
-  acts.append(stampBtn);
   add(t('savePreset'), () => {
     const name = (prompt(t('namePrompt'), '') ?? '').trim().slice(0, 40);
     if (!name) return;
@@ -703,7 +697,8 @@ async function shareOrDownload(blob: Blob, name: string, type: string): Promise<
 
 async function exportBlob(): Promise<Blob> {
   const blob = await renderer.exportJpeg(state.params, state.hasLut ? state.lutAmt : 0);
-  if (!state.stamp) return blob;
+  const mode = stampMode();
+  if (!mode) return blob;
   await stampReady();
   const bmp = await createImageBitmap(blob);
   const cv = document.createElement('canvas');
@@ -712,7 +707,7 @@ async function exportBlob(): Promise<Blob> {
   const ctx = cv.getContext('2d')!;
   ctx.drawImage(bmp, 0, 0);
   bmp.close();
-  drawStamp(ctx, cv.width, cv.height, state.stamp, state.stampDate);
+  drawStamp(ctx, cv.width, cv.height, mode, state.stampDate);
   return new Promise((resolve, reject) => cv.toBlob((b) => (b ? resolve(b) : reject(new Error('stamp'))), 'image/jpeg', 0.92));
 }
 
@@ -918,10 +913,9 @@ const camera = new Camera({
   presets: () => allPresets(),
   t,
   toast,
-  cycleStamp,
-  stampMode: () => state.stamp,
   onCapture: (frameCanvas, params, presetId) => {
     setSource(fitToCanvas(frameCanvas, frameCanvas.width, frameCanvas.height));
+    state.shot = true;
     state.params = params;
     state.activePreset = presetId;
     state.intensity = 1;

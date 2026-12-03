@@ -8,6 +8,8 @@ export interface Preset {
   vi: string;
   en: string;
   p: Partial<Params>;
+  /** Dấu ngày giờ tự in lên ảnh: 1 kiểu băng VHS, 2 kiểu ảnh phim. */
+  stamp?: number;
 }
 
 /** Tạo mảng HSL 24 phần tử từ { chỉ số dải màu: [sắc độ, bão hòa, độ sáng] }.
@@ -278,6 +280,13 @@ export const PRESETS: Preset[] = [
 
   // ----- Kiểu máy ảnh số/ứng dụng chụp (lấy cảm hứng từ Dazz, Halide...) -----
   // ----- Lấy cảm hứng từ các kiểu máy của Dazz Cam -----
+  {
+    id: 'vhs', cat: 'camera', vi: 'Băng VHS', en: 'VHS Tape', stamp: 1,
+    p: {
+      exposure: 0.06, contrast: 0.2, saturation: -0.18, temperature: -0.06, tint: 0.05, highlights: 0.1, shadows: 0.14, fade: 0.28, grain: 0.5, vignette: 0.3,
+      shadowColor: '#14305a', shadowAmt: 0.3, highlightColor: '#ffd9e8', highlightAmt: 0.16,
+    },
+  },
   {
     id: 'dazz-135', cat: 'camera', vi: '135 ấm vàng', en: '135 Warm',
     p: {

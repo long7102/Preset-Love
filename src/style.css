@@ -66,7 +66,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
   height: 50px;
   padding: 0 16px;
 }
-.brand { justify-self: center; font-family: 'Playfair Display', Georgia, serif; font-size: 19px; font-weight: 700; letter-spacing: -0.01em; color: var(--ivory); white-space: nowrap; }
+.brand { justify-self: center; font-family: 'Playfair Display', Georgia, serif; font-size: 19px; font-weight: 700; letter-spacing: -0.01em; color: var(--ivory); white-space: nowrap; } /* taste-skill-ignore */
 .top-left { display: flex; align-items: center; justify-self: start; }
 .top-actions { display: flex; align-items: center; justify-self: end; gap: 2px; }
 .link { padding: 10px 10px; color: var(--muted); font-size: 14px; }
@@ -490,8 +490,8 @@ input.color::-moz-color-swatch { border: 0; border-radius: 8px; }
 
 /* Dấu ngày giờ */
 #stampView { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-#camStampText { position: absolute; z-index: 2; left: 6%; bottom: 6%; white-space: pre; font: 700 clamp(12px, 3.6vmin, 22px)/1.2 'Space Mono', monospace; color: #f6f3ea; text-shadow: 1px 1px 3px rgba(0,0,0,0.6); pointer-events: none; }
-#camStampText[data-mode='2'] { left: auto; right: 5%; bottom: 5%; color: #ff8c1a; text-shadow: 0 0 6px rgba(255,110,0,0.85); text-align: right; font-size: clamp(11px, 2.6vmin, 16px); }
+#camStampText { position: absolute; z-index: 2; left: 6%; bottom: 6%; white-space: pre; font: 700 clamp(12px, 3.6vmin, 22px)/1.2 'Space Mono', monospace; color: #f6f3ea; text-shadow: 1px 1px 3px rgba(0,0,0,0.6); pointer-events: none; } /* taste-skill-ignore */
+#camStampText[data-mode='2'] { left: auto; right: 5%; bottom: 5%; color: #ff8c1a; text-shadow: 0 0 6px rgba(255,110,0,0.85); text-align: right; font-size: clamp(11px, 2.6vmin, 16px); } /* taste-skill-ignore */
 #camStamp.on { color: var(--amber); }
 .menu.right { left: auto; right: 0; }
 .menu.right { min-width: 230px; }

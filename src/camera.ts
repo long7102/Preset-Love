@@ -9,15 +9,13 @@ export interface CamPreset {
   name: string;
   cat: string;
   p: Params;
+  stamp?: number;
 }
 
 export interface CameraHooks {
   presets: () => CamPreset[];
   t: (key: string) => string;
   toast: (msg: string) => void;
-  /** Đổi kiểu dấu ngày giờ, trả về kiểu mới (0 tắt, 1 VHS, 2 phim). */
-  cycleStamp: () => number;
-  stampMode: () => number;
   /** Ảnh gốc (chưa lọc) vừa chụp, cùng bộ lọc đang chọn. */
   onCapture: (frame: HTMLCanvasElement, params: Params, presetId: string | null) => void;
 }
@@ -45,7 +43,6 @@ export class Camera {
   private countEl = $<HTMLElement>('camCount');
   private ratioBtn = $<HTMLElement>('camRatio');
   private timerBtn = $<HTMLElement>('camTimer');
-  private stampBtn = $<HTMLElement>('camStamp');
   private stampEl = $<HTMLElement>('camStampText');
   private gridBtn = $<HTMLElement>('camGridBtn');
   private zoomEl = $<HTMLElement>('camZoom');
@@ -80,10 +77,6 @@ export class Camera {
     });
     this.timerBtn.addEventListener('click', () => {
       this.timerIdx = (this.timerIdx + 1) % TIMERS.length;
-      this.updateTools();
-    });
-    this.stampBtn.addEventListener('click', () => {
-      this.hooks.cycleStamp();
       this.updateTools();
     });
     this.gridBtn.addEventListener('click', () => {
@@ -226,8 +219,9 @@ export class Camera {
     this.timerBtn.dataset.s = secs ? `${secs}s` : '';
     this.timerBtn.classList.toggle('on', secs > 0);
     this.gridBtn.classList.toggle('on', !this.gridEl.hasAttribute('hidden'));
-    const mode = this.hooks.stampMode();
-    this.stampBtn.classList.toggle('on', mode > 0);
+    // Ảnh chụp bằng camera luôn có dấu ngày giờ của máy; kiểu VHS thì in kiểu băng từ.
+    const cur = this.presetId ? this.hooks.presets().find((x) => x.id === this.presetId) : null;
+    const mode = cur?.stamp || 2;
     const lines = stampLines(mode, new Date());
     this.stampEl.hidden = !lines.length;
     this.stampEl.dataset.mode = String(mode);
@@ -334,6 +328,7 @@ export class Camera {
     const found = id ? this.hooks.presets().find((x) => x.id === id) : null;
     this.params = found ? mixParams(DEFAULTS, found.p, 1) : cloneParams(DEFAULTS);
     this.listEl.querySelectorAll<HTMLElement>('.chip').forEach((el) => el.classList.toggle('active', el.dataset.id === (id ?? '')));
+    this.updateTools();
   }
 
   private buildLists(): void {
@@ -349,7 +344,7 @@ export class Camera {
     };
     make(null, t('none'));
     // Camera chỉ hiện một vài kiểu được ưa chuộng cho gọn; thêm các bộ lọc bạn tự lưu. Đủ bộ lọc vẫn nằm trong phần chỉnh ảnh.
-    const favourites = ['kodak-gold', 'portra', 'fuji-400h', 'ccd-2000', 'instax', 'leica-m', 'mono-soft', 'pastel'];
+    const favourites = ['kodak-gold', 'portra', 'fuji-400h', 'ccd-2000', 'vhs', 'leica-m', 'mono-soft', 'pastel'];
     const all = this.hooks.presets();
     for (const id of favourites) {
       const p = all.find((x) => x.id === id);

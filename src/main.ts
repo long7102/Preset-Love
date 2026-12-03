@@ -11,6 +11,7 @@ import { getLang, setLang, t } from './i18n';
 import { Camera } from './camera';
 import { Collage } from './collage';
 import { drawStamp, stampReady } from './stamp';
+import { showSocial } from './social';
 import { canisterSvg } from './film';
 import { guideSeen, showGuide } from './guide';
 import { addRecent, clearRecent, listRecent } from './history';
@@ -181,7 +182,72 @@ async function loadFile(file: File): Promise<void> {
   }
 }
 
-function setSource(c: HTMLCanvasElement, record = true): void {
+// ---------- Chỉnh nhiều ảnh cùng lúc ----------
+const batchEl = $('batch');
+const batch: HTMLCanvasElement[] = [];
+let batchIdx = 0;
+
+function renderBatch(): void {
+  batchEl.textContent = '';
+  batchEl.hidden = batch.length < 2;
+  batch.forEach((c, i) => {
+    const b = h('button', 'bthumb' + (i === batchIdx ? ' active' : ''));
+    const cv = h('canvas');
+    const k = 104 / Math.max(c.width, c.height);
+    cv.width = Math.max(1, Math.round(c.width * k));
+    cv.height = Math.max(1, Math.round(c.height * k));
+    cv.getContext('2d')!.drawImage(c, 0, 0, cv.width, cv.height);
+    b.append(cv);
+    b.addEventListener('click', () => switchBatch(i));
+    batchEl.append(b);
+  });
+}
+
+function switchBatch(i: number): void {
+  if (i === batchIdx || !batch[i]) return;
+  const keep = { p: cloneParams(state.params), id: state.activePreset, k: state.intensity, shot: state.shot };
+  batchIdx = i;
+  setSource(batch[i], false, true);
+  state.params = keep.p;
+  state.activePreset = keep.id;
+  state.intensity = keep.k;
+  state.shot = keep.shot;
+  showTab(state.tab);
+  schedule();
+  renderBatch();
+}
+
+async function loadFiles(files: File[]): Promise<void> {
+  if (files.length < 2) {
+    if (files[0]) await loadFile(files[0]);
+    return;
+  }
+  const out: HTMLCanvasElement[] = [];
+  for (const f of files.slice(0, 12)) {
+    const url = URL.createObjectURL(f);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      out.push(fitToCanvas(img, img.naturalWidth, img.naturalHeight));
+    } catch {
+      toast(t('loadFail'));
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+  if (!out.length) return;
+  setSource(out[0]);
+  batch.splice(0, batch.length, ...out);
+  batchIdx = 0;
+  renderBatch();
+}
+
+function setSource(c: HTMLCanvasElement, record = true, keepBatch = false): void {
+  if (!keepBatch) {
+    batch.length = 0;
+    batchEl.hidden = true;
+  }
   thumbCache.clear();
   thumbQueue.length = 0;
   // Lưu lịch sử sau khi ảnh đã hiện xong, để không làm khựng lúc mở ảnh
@@ -711,6 +777,57 @@ async function exportBlob(): Promise<Blob> {
   return new Promise((resolve, reject) => cv.toBlob((b) => (b ? resolve(b) : reject(new Error('stamp'))), 'image/jpeg', 0.92));
 }
 
+async function saveAll(): Promise<void> {
+  if (!state.loaded || batch.length < 2) return;
+  btnSave.disabled = true;
+  try {
+    const files: File[] = [];
+    for (const [i, c] of batch.entries()) {
+      renderer.setImage(c);
+      files.push(new File([await exportBlob()], `preset-love-${Date.now()}-${i + 1}.jpg`, { type: 'image/jpeg' }));
+    }
+    renderer.setImage(batch[batchIdx]);
+    try {
+      if (navigator.canShare?.({ files })) {
+        await navigator.share({ files });
+        toast(t('saved'));
+        return;
+      }
+    } catch (e) {
+      if ((e as DOMException).name === 'AbortError') return;
+    }
+    for (const file of files) {
+      const a = h('a');
+      a.href = URL.createObjectURL(file);
+      a.download = file.name;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    toast(t('downloaded'));
+  } catch {
+    toast(t('saveFail'));
+  } finally {
+    renderer.setImage(batch[batchIdx] ?? batch[0]);
+    btnSave.disabled = false;
+    layout();
+  }
+}
+
+async function previewSocial(): Promise<void> {
+  if (!state.loaded) return;
+  try {
+    const url = URL.createObjectURL(await exportBlob());
+    showSocial(url, t, () => URL.revokeObjectURL(url));
+  } catch {
+    toast(t('saveFail'));
+  } finally {
+    layout();
+  }
+}
+
 async function saveImage(): Promise<void> {
   if (!state.loaded) return;
   btnSave.disabled = true;
@@ -826,14 +943,19 @@ btnSave.addEventListener('click', (e) => {
   e.stopPropagation();
   const open = saveMenu.hidden;
   closeMenus();
+  const all = $('btnSaveAll');
+  all.hidden = batch.length < 2;
+  all.textContent = `${t('saveAll')} (${batch.length})`;
   saveMenu.hidden = !open;
 });
+$('btnSaveAll').addEventListener('click', () => void saveAll());
+$('btnPreview').addEventListener('click', () => void previewSocial());
 $('btnSaveDevice').addEventListener('click', () => void saveImage());
 $('btnShare').addEventListener('click', () => void saveImage());
 
 fileIn.addEventListener('change', () => {
-  const f = fileIn.files?.[0];
-  if (f) void loadFile(f);
+  const list = [...(fileIn.files ?? [])];
+  if (list.length) void loadFiles(list);
   fileIn.value = '';
 });
 lutIn.addEventListener('change', () => {

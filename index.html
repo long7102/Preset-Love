@@ -44,6 +44,8 @@
             <div id="saveMenu" class="menu right" hidden>
               <button id="btnSaveDevice" data-i18n="saveDevice">Lưu vào máy</button>
               <button id="btnShare" data-i18n="shareApps">Gửi Instagram, tin nhắn…</button>
+              <button id="btnPreview" data-i18n="socialPreview">Xem trước trên Instagram</button>
+              <button id="btnSaveAll" hidden></button>
             </div>
           </div>
         </div>
@@ -69,6 +71,7 @@
         </div>
       </main>
 
+      <div class="batch" id="batch" hidden></div>
       <div class="bar" id="bar" hidden>
         <div class="bar-tools">
           <button id="btnCompare" class="tool" data-i18n-title="compare" title="So sánh">
@@ -131,9 +134,11 @@
 
       <div id="collage" hidden></div>
 
+      <div id="social" hidden></div>
+
       <div id="guide" role="dialog" aria-modal="true" hidden></div>
 
-      <input type="file" id="file" accept="image/*" hidden />
+      <input type="file" id="file" accept="image/*" multiple hidden />
       <input type="file" id="lutFile" accept=".cube,text/plain" hidden />
       <input type="file" id="presetFile" accept=".json,application/json" hidden />
       <div id="toast" role="status"></div>

@@ -53,8 +53,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
   height: 100dvh;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
-  grid-template-areas: 'top' 'stage' 'bar' 'panel';
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  grid-template-areas: 'top' 'stage' 'batch' 'bar' 'panel';
   padding-top: env(safe-area-inset-top);
 }
 
@@ -401,8 +401,8 @@ input.color::-moz-color-swatch { border: 0; border-radius: 8px; }
 @media (min-width: 900px) {
   #app.loaded {
     grid-template-columns: minmax(0, 1fr) 380px;
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    grid-template-areas: 'top top' 'stage panel' 'bar panel';
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: 'top top' 'stage panel' 'batch panel' 'bar panel';
   }
   .top { padding: 0 24px; }
   .panel { height: auto; border-left: 1px solid var(--line); } /* taste-skill-ignore */
@@ -495,3 +495,35 @@ input.color::-moz-color-swatch { border: 0; border-radius: 8px; }
 #camStamp.on { color: var(--amber); }
 .menu.right { left: auto; right: 0; }
 .menu.right { min-width: 230px; }
+
+/* Chỉnh nhiều ảnh cùng lúc */
+.batch { grid-area: batch; display: flex; gap: 8px; overflow-x: auto; padding: 4px 16px 8px; scrollbar-width: none; }
+.batch::-webkit-scrollbar { display: none; }
+.bthumb { flex: none; width: 52px; height: 52px; border-radius: 8px; overflow: hidden; background: var(--raise); outline: 2px solid transparent; outline-offset: 1px; }
+.bthumb.active { outline-color: var(--amber); }
+.bthumb canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* Xem trước mạng xã hội */
+#social { position: fixed; inset: 0; z-index: 25; display: flex; flex-direction: column; background: var(--ground); padding-top: env(safe-area-inset-top); }
+#social[hidden] { display: none; }
+.sx-top { flex: none; display: flex; align-items: center; justify-content: space-between; height: 54px; padding: 0 12px 0 20px; }
+.sx-track { flex: 1; min-height: 0; display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 8px 24px calc(20px + env(safe-area-inset-bottom)); scrollbar-width: none; }
+.sx-track::-webkit-scrollbar { display: none; }
+.sx-card { flex: none; width: min(78vw, 300px); margin: 0; scroll-snap-align: center; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.sx-card figcaption { text-align: center; color: var(--muted); font-size: 14px; }
+.sx-phone { flex: 1; min-height: 0; background: #111; border-radius: 22px; padding: 14px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.sx-phone.story { padding: 0; }
+.sx-row { display: flex; align-items: center; gap: 8px; }
+.sx-row.over { position: absolute; top: 22px; left: 12px; }
+.sx-dot { width: 22px; height: 22px; border-radius: 50%; background: #3a3a3a; flex: none; }
+.sx-dot.big { width: 44px; height: 44px; }
+.sx-dot.sm { width: 14px; height: 14px; }
+.sx-bars { display: flex; flex-direction: column; gap: 5px; flex: 1; }
+.sx-bars i { display: block; height: 7px; border-radius: 4px; background: #3a3a3a; }
+.sx-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+.sx-cell { aspect-ratio: 1; background: #2a2a2a; position: relative; overflow: hidden; }
+.sx-post { position: relative; aspect-ratio: 4 / 5; border-radius: 4px; overflow: hidden; background: #2a2a2a; }
+.sx-story { position: relative; flex: 1; overflow: hidden; border-radius: 22px; background: #2a2a2a; }
+.sx-fill { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sx-progress { position: absolute; top: 10px; left: 12px; right: 12px; height: 3px; border-radius: 2px; background: rgba(255,255,255,0.35); }
+.sx-progress i { display: block; width: 35%; height: 100%; border-radius: 2px; background: #fff; }

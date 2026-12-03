@@ -85,6 +85,20 @@ export class Camera {
   private pinch = { dist: 0, zoom: 1 };
   private swipe: { x: number; y: number; t: number; ok: boolean } | null = null;
   private flashTimer = 0;
+  private idleTimer = 0;
+  private streamKey = '';
+  private lightOn = false; // bật flash khi chụp
+  private exposure = 0; // chỉnh độ sáng bằng phần mềm
+  private presetBtns: { b: HTMLButtonElement; z: number; wide: boolean }[] = [];
+  private curBtn: HTMLButtonElement | null = null;
+  private zoomAnim = 0;
+  private dialOpen = false;
+  private dialTimer = 0;
+  private zoomDragged = false;
+  private dialEl = $<HTMLElement>('camDial');
+  private flashBtn = $<HTMLElement>('camFlashBtn');
+  private expBtn = $<HTMLElement>('camExpBtn');
+  private screenFlash = $<HTMLElement>('camScreenFlash');
 
   /** Vuốt ngang trên màn hình camera để đổi bộ lọc (trái = kế tiếp, phải = trước đó). */
   private stepFilter(dir: number): void {
@@ -133,10 +147,27 @@ export class Camera {
       this.timerIdx = (this.timerIdx + 1) % TIMERS.length;
       this.updateTools();
     });
+    // Lưới mặc định bật; nhớ lựa chọn của bạn
+    if (localStorage.getItem('pl.camGrid') === '0') this.gridEl.setAttribute('hidden', '');
     this.gridBtn.addEventListener('click', () => {
       this.gridEl.toggleAttribute('hidden');
+      try { localStorage.setItem('pl.camGrid', this.gridEl.hasAttribute('hidden') ? '0' : '1'); } catch { /* ignore */ }
       this.updateTools();
     });
+    this.flashBtn.addEventListener('click', () => this.toggleFlash());
+    const expPanel = $<HTMLElement>('camExp');
+    const expRange = $<HTMLInputElement>('camExpRange');
+    this.expBtn.addEventListener('click', () => {
+      expPanel.hidden = !expPanel.hidden;
+      this.updateTools();
+    });
+    expRange.addEventListener('input', () => {
+      this.exposure = Number(expRange.value) / 100;
+      this.updateTools();
+    });
+    expRange.addEventListener('dblclick', () => { expRange.value = '0'; this.exposure = 0; this.updateTools(); });
+    this.buildDial();
+    this.setupZoomDrag();
     // Chụm hai ngón để zoom
     this.stage.addEventListener('pointerdown', (e) => {
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -202,8 +233,25 @@ export class Camera {
     this.cancelCount();
     this.running = false;
     cancelAnimationFrame(this.raf);
-    this.stopStream();
+    this.lightOff();
+    // Giữ luồng camera thêm 2 phút để vào lại là có ngay, không phải xin quyền hay khởi động lại
+    clearTimeout(this.idleTimer);
+    this.idleTimer = window.setTimeout(() => this.stopStream(), 120000);
     this.root.hidden = true;
+  }
+
+  /** Tắt hẳn camera (khi rời app) để tiết kiệm pin và tắt đèn báo camera. */
+  release(): void {
+    this.close();
+    clearTimeout(this.idleTimer);
+    this.stopStream();
+  }
+
+  /** Thông số bộ lọc kèm mức sáng người dùng chỉnh trên camera. */
+  private effParams(): Params {
+    const p = cloneParams(this.params);
+    p.exposure = Math.max(-1, Math.min(1, p.exposure + this.exposure));
+    return p;
   }
 
   private pinchDist(): number {
@@ -225,7 +273,10 @@ export class Camera {
   private async start(): Promise<void> {
     this.running = false;
     cancelAnimationFrame(this.raf);
-    this.stopStream();
+    clearTimeout(this.idleTimer);
+    const key = `${this.facing}|${this.useWide ? this.wideId : ''}`;
+    const live = !!this.stream && this.streamKey === key && this.stream.getTracks().every((tr) => tr.readyState === 'live');
+    if (!live) this.stopStream();
     this.shutter.disabled = true;
     if (!navigator.mediaDevices?.getUserMedia) {
       this.msg(this.hooks.t('camUnsupported'));
@@ -236,8 +287,11 @@ export class Camera {
       const size = { width: { ideal: 3840 }, height: { ideal: 2160 } };
       const video: MediaTrackConstraints =
         this.useWide && this.wideId ? { deviceId: { exact: this.wideId }, ...size } : { facingMode: { ideal: this.facing }, ...size };
-      this.stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
-      this.video.srcObject = this.stream;
+      if (!live) {
+        this.stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
+        this.streamKey = key;
+        this.video.srcObject = this.stream;
+      }
       await this.video.play();
       this.canvas.style.transform = this.facing === 'user' ? 'scaleX(-1)' : '';
       void this.findWide();
@@ -269,28 +323,170 @@ export class Camera {
 
   private buildZoom(): void {
     this.zoomEl.textContent = '';
+    this.presetBtns = [];
     const steps: { label: string; z: number; wide?: boolean }[] = [];
     if (this.wideId && this.facing === 'environment') steps.push({ label: '0,5', z: 1, wide: true });
     steps.push({ label: '1', z: 1 }, { label: '2', z: 2 }, { label: '3', z: 3 });
-    for (const s of steps) {
+    for (const st of steps) {
       const b = document.createElement('button');
-      b.textContent = s.label + '×';
-      const active = (s.wide ?? false) === this.useWide && Math.abs(this.zoom - s.z) < 0.05;
-      b.className = active ? 'on' : '';
+      b.textContent = st.label + '×';
       b.addEventListener('click', async () => {
+        if (this.zoomDragged) { this.zoomDragged = false; return; }
         const wasWide = this.useWide;
-        this.useWide = !!s.wide;
-        this.zoom = s.z;
-        if (wasWide !== this.useWide) await this.start();
-        else this.buildZoom();
+        this.useWide = !!st.wide;
+        if (wasWide !== this.useWide) {
+          this.zoom = st.z;
+          await this.start();
+        } else this.animateZoom(st.z);
       });
       this.zoomEl.append(b);
+      this.presetBtns.push({ b, z: st.z, wide: !!st.wide });
     }
+    // Nút hiện mức zoom hiện tại khi đang ở giữa hai mức có sẵn
+    this.curBtn = document.createElement('button');
+    this.curBtn.className = 'cur on';
+    this.zoomEl.append(this.curBtn);
+    this.refreshZoom();
+  }
+
+  /** Cập nhật hiển thị zoom tại chỗ (không dựng lại), để kéo/chụm mượt. */
+  private refreshZoom(): void {
+    let any = false;
+    for (const p of this.presetBtns) {
+      const on = p.wide === this.useWide && Math.abs(this.zoom - p.z) < 0.04;
+      p.b.classList.toggle('on', on);
+      if (on) any = true;
+    }
+    if (this.curBtn) {
+      this.curBtn.hidden = any;
+      this.curBtn.textContent = this.zoom.toFixed(1).replace('.', ',') + '×';
+    }
+    this.updateDial();
   }
 
   private setZoom(z: number): void {
     this.zoom = Math.max(1, Math.min(MAX_ZOOM, z));
-    this.buildZoom();
+    this.refreshZoom();
+  }
+
+  private animateZoom(to: number): void {
+    cancelAnimationFrame(this.zoomAnim);
+    const from = this.zoom;
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / 260);
+      const e = 1 - Math.pow(1 - k, 3);
+      this.setZoom(Math.exp(Math.log(from) + (Math.log(to) - Math.log(from)) * e));
+      if (k < 1) this.zoomAnim = requestAnimationFrame(step);
+    };
+    this.zoomAnim = requestAnimationFrame(step);
+  }
+
+  // ----- Bánh xe zoom: kéo ngang trên thanh zoom để zoom liên tục -----
+  private static DIAL_PX = 150; // số điểm ảnh cho mỗi đơn vị ln(zoom)
+  private static DIAL_W = 280;
+
+  private buildDial(): void {
+    const px = Camera.DIAL_PX;
+    let html = '<div class="dial-track">';
+    for (let i = 0; i <= 40; i++) {
+      const z = 1 + i * 0.1;
+      const major = i % 10 === 0;
+      html += `<i class="t${major ? ' major' : i % 5 === 0 ? ' mid' : ''}" style="left:${(Math.log(z) * px).toFixed(1)}px"></i>`;
+      if (major) html += `<em style="left:${(Math.log(z) * px).toFixed(1)}px">${z}</em>`;
+    }
+    html += '</div><u class="dial-mark"></u><b class="dial-val"></b>';
+    this.dialEl.innerHTML = html;
+  }
+
+  private updateDial(): void {
+    const tr = this.dialEl.querySelector<HTMLElement>('.dial-track');
+    if (tr) tr.style.transform = `translateX(${Camera.DIAL_W / 2 - Math.log(this.zoom) * Camera.DIAL_PX}px)`;
+    const v = this.dialEl.querySelector<HTMLElement>('.dial-val');
+    if (v) v.textContent = this.zoom.toFixed(1).replace('.', ',') + '×';
+  }
+
+  private setupZoomDrag(): void {
+    let x0 = 0;
+    let z0 = 1;
+    let id = -1;
+    const stop = (e: Event) => e.stopPropagation();
+    this.zoomEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      id = e.pointerId;
+      x0 = e.clientX;
+      z0 = this.zoom;
+      this.zoomDragged = false;
+    });
+    this.zoomEl.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== id) return;
+      const dx = e.clientX - x0;
+      if (!this.dialOpen) {
+        if (Math.abs(dx) < 8) return;
+        this.dialOpen = true;
+        this.zoomDragged = true;
+        cancelAnimationFrame(this.zoomAnim);
+        clearTimeout(this.dialTimer);
+        this.dialEl.hidden = false;
+        this.zoomEl.setPointerCapture(e.pointerId);
+      }
+      this.setZoom(Math.exp(Math.log(z0) - dx / Camera.DIAL_PX));
+    });
+    const end = (e: PointerEvent) => {
+      if (e.pointerId !== id) return;
+      id = -1;
+      if (this.dialOpen) {
+        this.dialOpen = false;
+        this.dialTimer = window.setTimeout(() => { this.dialEl.hidden = true; }, 700);
+      }
+    };
+    this.zoomEl.addEventListener('pointerup', (e) => { stop(e); end(e); });
+    this.zoomEl.addEventListener('pointercancel', end);
+  }
+
+  // ----- Flash -----
+  private hasTorch(): boolean {
+    const tr = this.stream?.getVideoTracks()[0];
+    const caps = tr?.getCapabilities?.() as (MediaTrackCapabilities & { torch?: boolean }) | undefined;
+    return !!caps?.torch;
+  }
+
+  private async setTorch(on: boolean): Promise<void> {
+    const tr = this.stream?.getVideoTracks()[0];
+    if (!tr) return;
+    try {
+      await tr.applyConstraints({ advanced: [{ torch: on } as MediaTrackConstraintSet] });
+    } catch {
+      /* máy không hỗ trợ */
+    }
+  }
+
+  private toggleFlash(): void {
+    const rear = this.facing === 'environment';
+    if (!this.lightOn && rear && !this.hasTorch()) {
+      this.hooks.toast(this.hooks.t('camFlashNo'));
+      return;
+    }
+    this.lightOn = !this.lightOn;
+    this.updateTools();
+  }
+
+  /** Bật đèn (đèn pin sau, hoặc làm sáng màn hình khi dùng camera trước) trước khi chụp. */
+  private async lightUp(): Promise<void> {
+    if (!this.lightOn) return;
+    if (this.facing === 'environment') {
+      if (!this.hasTorch()) return;
+      await this.setTorch(true);
+      await new Promise((r) => setTimeout(r, 450));
+    } else {
+      this.screenFlash.hidden = false;
+      await new Promise((r) => setTimeout(r, 380));
+    }
+  }
+
+  private lightOff(): void {
+    this.screenFlash.hidden = true;
+    if (this.facing === 'environment' && this.hasTorch()) void this.setTorch(false);
   }
 
   private updateTools(): void {
@@ -299,6 +495,8 @@ export class Camera {
     this.timerBtn.dataset.s = secs ? `${secs}s` : '';
     this.timerBtn.classList.toggle('on', secs > 0);
     this.gridBtn.classList.toggle('on', !this.gridEl.hasAttribute('hidden'));
+    this.flashBtn.classList.toggle('on', this.lightOn);
+    this.expBtn.classList.toggle('on', this.exposure !== 0 || !$<HTMLElement>('camExp').hidden);
     // Chỉ kiểu VHS mới in dấu ngày giờ của máy.
     const cur = this.presetId ? this.hooks.presets().find((x) => x.id === this.presetId) : null;
     const mode = cur?.stamp || 0;
@@ -333,7 +531,7 @@ export class Camera {
       this.fit(c.pw / c.ph);
       this.r.updateVideo(v);
       this.r.setCrop(c.x, c.y, c.w, c.h);
-      this.r.draw(this.params, {});
+      this.r.draw(this.exposure ? this.effParams() : this.params, {});
     }
     this.raf = requestAnimationFrame(this.loop);
   };
@@ -399,6 +597,10 @@ export class Camera {
   }
 
   private async startRec(): Promise<void> {
+    if (this.lightOn) {
+      if (this.facing === 'environment') void this.setTorch(true);
+      else this.screenFlash.hidden = false;
+    }
     if (typeof MediaRecorder === 'undefined' || typeof this.canvas.captureStream !== 'function') {
       this.hooks.toast(this.hooks.t('videoFail'));
       return;
@@ -444,6 +646,7 @@ export class Camera {
 
   private stopRec(discard: boolean): void {
     if (!this.rec) return;
+    this.lightOff();
     this.recDiscard = discard;
     clearInterval(this.recTimer);
     this.recEl.hidden = true;
@@ -473,10 +676,12 @@ export class Camera {
     return out;
   }
 
-  private capture(): void {
+  private async capture(): Promise<void> {
+    await this.lightUp();
     const out = this.grab();
+    this.lightOff();
     if (!out) return;
-    const params = cloneParams(this.params);
+    const params = this.effParams();
     const id = this.presetId;
     this.close();
     this.hooks.onCapture(out, params, id);
@@ -501,12 +706,15 @@ export class Camera {
       }
       if (run !== this.boothId) return;
       this.countEl.hidden = true;
+      await this.lightUp();
+      if (run !== this.boothId) { this.lightOff(); return; }
       const f = this.grab();
+      this.lightOff();
       if (f) frames.push(f);
       await wait(500);
     }
     if (run !== this.boothId) return;
-    const params = cloneParams(this.params);
+    const params = this.effParams();
     const id = this.presetId;
     const strip = await this.composeStrip(frames);
     if (run !== this.boothId || !strip) return;
@@ -544,7 +752,7 @@ export class Camera {
     }
     const strip = await this.composeStrip(frames);
     if (!strip) return;
-    const params = cloneParams(this.params);
+    const params = this.effParams();
     const id = this.presetId;
     this.close();
     this.hooks.onCapture(strip, params, id, false);

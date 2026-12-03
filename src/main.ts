@@ -1292,7 +1292,7 @@ const camera = new Camera({
     showTab('presets');
   },
 });
-document.addEventListener('visibilitychange', () => { if (document.hidden && camera.isOpen) camera.close(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) camera.release(); });
 const collage = new Collage({
   t,
   toast,

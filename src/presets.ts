@@ -277,6 +277,63 @@ export const PRESETS: Preset[] = [
   },
 
   // ----- Kiểu máy ảnh số/ứng dụng chụp (lấy cảm hứng từ Dazz, Halide...) -----
+  // ----- Lấy cảm hứng từ các kiểu máy của Dazz Cam -----
+  {
+    id: 'dazz-135', cat: 'camera', vi: '135 ấm vàng', en: '135 Warm',
+    p: {
+      exposure: 0.06, contrast: 0.18, saturation: 0.12, temperature: 0.16, tint: 0.03, highlights: -0.08, shadows: 0.12, fade: 0.1, grain: 0.3, vignette: 0.22,
+      shadowColor: '#5a2a10', shadowAmt: 0.2, highlightColor: '#ffd9a0', highlightAmt: 0.18,
+    },
+  },
+  {
+    id: 'dazz-green-disposable', cat: 'camera', vi: 'Dùng một lần xanh lá', en: 'Green Disposable',
+    p: {
+      exposure: 0.14, contrast: 0.28, saturation: 0.15, temperature: -0.04, tint: -0.18, highlights: 0.12, shadows: -0.1, fade: 0.08, grain: 0.38, vignette: 0.34,
+      shadowColor: '#0f3a2a', shadowAmt: 0.28, highlightColor: '#f6f0b8', highlightAmt: 0.16,
+    },
+  },
+  {
+    id: 'dazz-slide', cat: 'camera', vi: 'Phim slide', en: 'Slide Film',
+    p: {
+      exposure: -0.02, contrast: 0.4, saturation: 0.35, vibrance: 0.15, temperature: 0.03, shadows: -0.15, grain: 0.14, vignette: 0.18,
+      shadowColor: '#0a2a4a', shadowAmt: 0.18,
+    },
+  },
+  {
+    id: 'dazz-toy', cat: 'camera', vi: 'Máy đồ chơi', en: 'Toy Camera',
+    p: {
+      exposure: 0.1, contrast: 0.36, saturation: 0.3, temperature: 0.08, tint: 0.06, highlights: 0.15, fade: 0.12, grain: 0.34, vignette: 0.6,
+      shadowColor: '#3a1050', shadowAmt: 0.22, highlightColor: '#ffe3a8', highlightAmt: 0.2,
+    },
+  },
+  {
+    id: 'dazz-instant', cat: 'camera', vi: 'Ảnh lấy liền ấm', en: 'Instant Warm',
+    p: {
+      exposure: 0.16, contrast: -0.08, saturation: -0.05, temperature: 0.12, tint: 0.05, highlights: -0.14, shadows: 0.22, fade: 0.26, grain: 0.18, vignette: 0.2,
+      shadowColor: '#4a3a5a', shadowAmt: 0.2, highlightColor: '#fff0d0', highlightAmt: 0.2,
+    },
+  },
+  {
+    id: 'dazz-retro-80s', cat: 'camera', vi: 'Retro thập niên 80', en: 'Retro 80s',
+    p: {
+      exposure: 0.04, contrast: 0.2, saturation: 0.1, temperature: 0.1, tint: 0.14, highlights: -0.05, shadows: 0.1, fade: 0.2, grain: 0.32, vignette: 0.26,
+      shadowColor: '#3a1a4a', shadowAmt: 0.3, highlightColor: '#ffc7a0', highlightAmt: 0.22,
+    },
+  },
+  {
+    id: 'dazz-ccd-cool', cat: 'camera', vi: 'CCD xanh lạnh', en: 'CCD Cool',
+    p: {
+      exposure: 0.1, contrast: 0.24, saturation: 0.1, temperature: -0.16, tint: -0.03, highlights: 0.12, fade: 0.05, grain: 0.2, vignette: 0.12,
+      shadowColor: '#10407a', shadowAmt: 0.26, highlightColor: '#e8f4ff', highlightAmt: 0.16,
+    },
+  },
+  {
+    id: 'dazz-half-frame', cat: 'camera', vi: 'Nửa khung phim', en: 'Half-frame',
+    p: {
+      exposure: 0.02, contrast: 0.26, saturation: -0.08, temperature: 0.07, highlights: -0.1, shadows: 0.08, fade: 0.16, grain: 0.46, vignette: 0.3,
+      shadowColor: '#2a2418', shadowAmt: 0.22, highlightColor: '#f0e0b8', highlightAmt: 0.15,
+    },
+  },
   {
     id: 'ccd-2000', cat: 'camera', vi: 'CCD đời 2000', en: 'CCD 2000s',
     p: {

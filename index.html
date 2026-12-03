@@ -60,13 +60,17 @@
           </div>
         </div>
         <div class="frame" id="frame" hidden>
-          <canvas id="view"></canvas>
-          <canvas id="stampView"></canvas>
-          <div class="split" id="split" hidden>
-            <span class="tagL" data-i18n="before">Gốc</span>
-            <span class="tagR" data-i18n="after">Đã chỉnh</span>
-            <i class="grip"></i>
+          <div class="imgbox" id="imgbox">
+            <canvas id="view"></canvas>
+            <canvas id="stampView"></canvas>
+            <canvas id="blendView"></canvas>
+            <div class="split" id="split" hidden>
+              <span class="tagL" data-i18n="before">Gốc</span>
+              <span class="tagR" data-i18n="after">Đã chỉnh</span>
+              <i class="grip"></i>
+            </div>
           </div>
+          <canvas id="frameView"></canvas>
         </div>
       </main>
 
@@ -144,6 +148,7 @@
 
       <input type="file" id="file" accept="image/*" multiple hidden />
       <input type="file" id="refImg" accept="image/*" hidden />
+      <input type="file" id="secondImg" accept="image/*" hidden />
       <input type="file" id="lutFile" accept=".cube,text/plain" hidden />
       <input type="file" id="presetFile" accept=".json,application/json" hidden />
       <div id="toast" role="status"></div>

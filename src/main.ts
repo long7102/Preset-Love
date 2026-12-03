@@ -13,6 +13,7 @@ import { Collage } from './collage';
 import { drawStamp, stampReady } from './stamp';
 import { showSocial } from './social';
 import { extractLook } from './extract';
+import { FRAMES, FrameKind, drawBlend, drawFrame, frameSpec, fxFontsReady, loveDays } from './fx';
 import { canisterSvg } from './film';
 import { guideSeen, showGuide } from './guide';
 import { addRecent, clearRecent, listRecent } from './history';
@@ -21,6 +22,7 @@ import { addRecent, clearRecent, listRecent } from './history';
 interface UserPreset { id: string; name: string; p: Params }
 
 const state = {
+  fx: { frame: 'none' as FrameKind, caption: '', leak: 0, seed: 0, amt: 0.5, second: null as HTMLCanvasElement | null },
   shot: false, // ảnh vừa chụp bằng camera trong app
   stampDate: new Date(),
   params: cloneParams(DEFAULTS),
@@ -116,10 +118,45 @@ function paintStamp(): void {
   ctx.clearRect(0, 0, w, hh);
   drawStamp(ctx, w, hh, stampMode(), state.stampDate);
 }
+const blendView = $<HTMLCanvasElement>('blendView');
+const frameView = $<HTMLCanvasElement>('frameView');
+const imgbox = $('imgbox');
+
+function captionLines(): string[] {
+  const days = loveDays(localStorage.getItem('pl.love') ?? '');
+  return [state.fx.caption.trim(), days ? t('loveDays').replace('{n}', String(days)) : ''].filter(Boolean);
+}
+
+function blendOpts() {
+  return { leak: state.fx.leak, seed: state.fx.seed, second: state.fx.second, amt: state.fx.amt };
+}
+
+function paintFx(): void {
+  const iw = renderer.imgW;
+  const ih = renderer.imgH;
+  const spec = frameSpec(state.fx.frame, iw, ih);
+  const Wt = iw + spec.l + spec.r;
+  const Ht = ih + spec.t + spec.b;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const fw = Math.max(1, Math.round(frame.clientWidth * dpr));
+  const fh = Math.max(1, Math.round(frame.clientHeight * dpr));
+  if (frameView.width !== fw || frameView.height !== fh) { frameView.width = fw; frameView.height = fh; }
+  const fctx = frameView.getContext('2d')!;
+  fctx.setTransform(1, 0, 0, 1, 0, 0);
+  fctx.clearRect(0, 0, fw, fh);
+  fctx.scale(fw / Wt, fh / Ht);
+  drawFrame(fctx, spec, iw, ih, captionLines());
+  const bw = renderer.canvas.width;
+  const bh = renderer.canvas.height;
+  if (blendView.width !== bw || blendView.height !== bh) { blendView.width = bw; blendView.height = bh; }
+  drawBlend(blendView.getContext('2d')!, bw, bh, blendOpts());
+}
+
 function render(): void {
   if (!state.loaded) return;
   renderer.draw(state.params, { split: state.compare ? state.split : 0, lutAmt: state.hasLut ? state.lutAmt : 0 });
   paintStamp();
+  paintFx();
 }
 /** Kiểu dấu ngày giờ đang áp dụng: theo bộ lọc (VHS) hoặc ảnh chụp từ camera, còn lại không có. */
 function stampMode(): number {
@@ -140,15 +177,24 @@ function layout(): void {
   const bw = stage.clientWidth - pad * 2;
   const bh = stage.clientHeight - pad * 2;
   if (bw <= 0 || bh <= 0) return;
-  const ar = renderer.imgW / renderer.imgH;
+  const spec = frameSpec(state.fx.frame, renderer.imgW, renderer.imgH);
+  const Wt = renderer.imgW + spec.l + spec.r;
+  const Ht = renderer.imgH + spec.t + spec.b;
+  const ar = Wt / Ht;
   let w = bw;
   let hh = w / ar;
   if (hh > bh) { hh = bh; w = hh * ar; }
-  frame.style.width = `${Math.floor(w)}px`;
-  frame.style.height = `${Math.floor(hh)}px`;
+  w = Math.floor(w);
+  hh = Math.floor(hh);
+  frame.style.width = `${w}px`;
+  frame.style.height = `${hh}px`;
+  imgbox.style.left = `${(spec.l / Wt) * 100}%`;
+  imgbox.style.top = `${(spec.t / Ht) * 100}%`;
+  imgbox.style.width = `${(renderer.imgW / Wt) * 100}%`;
+  imgbox.style.height = `${(renderer.imgH / Ht) * 100}%`;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  let pw = Math.round(w * dpr);
-  let ph = Math.round(hh * dpr);
+  let pw = Math.round(w * (renderer.imgW / Wt) * dpr);
+  let ph = Math.round(hh * (renderer.imgH / Ht) * dpr);
   const cap = 2048 / Math.max(pw, ph);
   if (cap < 1) { pw = Math.round(pw * cap); ph = Math.round(ph * cap); }
   renderer.resize(Math.max(1, pw), Math.max(1, ph));
@@ -250,6 +296,7 @@ function setSource(c: HTMLCanvasElement, record = true, keepBatch = false): void
   if (!keepBatch) {
     batch.length = 0;
     batchEl.hidden = true;
+    state.fx.second = null;
   }
   thumbCache.clear();
   thumbQueue.length = 0;
@@ -449,7 +496,7 @@ async function copyText(text: string): Promise<void> {
 }
 
 // ---------- Các tab ----------
-const TABS = ['presets', 'adjust', 'hsl', 'tone'];
+const TABS = ['presets', 'adjust', 'hsl', 'tone', 'frame'];
 
 // Biểu tượng thanh tab (nét 1.7px, cùng bộ với thanh công cụ)
 const TAB_ICONS: Record<string, string> = {
@@ -457,6 +504,7 @@ const TAB_ICONS: Record<string, string> = {
   adjust: '<path d="M4.5 8h15M4.5 16h15"/><circle cx="9" cy="8" r="2.4"/><circle cx="15.5" cy="16" r="2.4"/>',
   hsl: '<circle cx="9.2" cy="10" r="4.6"/><circle cx="14.8" cy="10" r="4.6"/><circle cx="12" cy="15" r="4.6"/>',
   tone: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" class="fill"/>',
+  frame: '<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="7.5" y="7.5" width="9" height="7" rx="1"/>',
 };
 
 function buildTabs(): void {
@@ -476,7 +524,7 @@ function showTab(id: string): void {
   bodyEl.scrollTop = 0;
   if (!state.loaded) return;
   const builders: Record<string, () => void> = {
-    presets: tabPresets, adjust: tabAdjust, hsl: tabHsl, tone: tabTone,
+    presets: tabPresets, adjust: tabAdjust, hsl: tabHsl, tone: tabTone, frame: tabFrame,
   };
   builders[id]();
 }
@@ -539,6 +587,62 @@ function tabHsl(): void {
       set: (v) => { state.params.hsl[offset + i] = v; },
     });
   bodyEl.append(make(t('hue'), 0), make(t('sat'), 8), make(t('lum'), 16));
+}
+
+function tabFrame(): void {
+  const fx = state.fx;
+  const cats = h('div', 'cats');
+  for (const k of FRAMES) {
+    const b = h('button', 'chip' + (fx.frame === k ? ' active' : ''), t('frame.' + k));
+    b.addEventListener('click', () => { fx.frame = k; layout(); showTab('frame'); });
+    cats.append(b);
+  }
+  bodyEl.append(cats);
+
+  const text = h('input', 'text-in');
+  text.type = 'text';
+  text.maxLength = 40;
+  text.placeholder = t('captionHint');
+  text.value = fx.caption;
+  text.addEventListener('input', () => { fx.caption = text.value; void fxFontsReady().then(schedule); schedule(); });
+  bodyEl.append(text);
+
+  const row = h('label', 'date-row');
+  row.append(h('span', '', t('loveStart')));
+  const date = h('input');
+  date.type = 'date';
+  date.value = localStorage.getItem('pl.love') ?? '';
+  date.addEventListener('change', () => {
+    if (date.value) localStorage.setItem('pl.love', date.value);
+    else localStorage.removeItem('pl.love');
+    void fxFontsReady().then(schedule);
+    schedule();
+  });
+  row.append(date);
+  bodyEl.append(row);
+
+  bodyEl.append(
+    slider({
+      label: t('leakLabel'), min: 0, max: 1, def: 0,
+      get: () => fx.leak,
+      set: (v) => { if (fx.leak === 0 && v > 0) fx.seed = Math.floor(Math.random() * 6); fx.leak = v; },
+    }),
+  );
+
+  if (fx.second) {
+    bodyEl.append(slider({ label: t('doubleAmt'), min: 0, max: 1, def: 0.5, get: () => fx.amt, set: (v) => { fx.amt = v; } }));
+    const rm = h('button', 'btn small', t('doubleRemove'));
+    rm.addEventListener('click', () => { fx.second = null; schedule(); showTab('frame'); });
+    const acts = h('div', 'actions');
+    acts.append(rm);
+    bodyEl.append(acts);
+  } else {
+    const add = h('button', 'btn small', t('doubleAdd'));
+    add.addEventListener('click', () => $<HTMLInputElement>('secondImg').click());
+    const acts = h('div', 'actions');
+    acts.append(add);
+    bodyEl.append(acts);
+  }
 }
 
 function tabTone(): void {
@@ -768,17 +872,42 @@ async function shareOrDownload(blob: Blob, name: string, type: string): Promise<
 async function exportBlob(): Promise<Blob> {
   const blob = await renderer.exportJpeg(state.params, state.hasLut ? state.lutAmt : 0);
   const mode = stampMode();
-  if (!mode) return blob;
-  await stampReady();
+  const fx = state.fx;
+  const lines = captionLines();
+  const hasBlend = fx.leak > 0 || (!!fx.second && fx.amt > 0);
+  if (!mode && fx.frame === 'none' && !lines.length && !hasBlend) return blob;
+  await Promise.all([stampReady(), fxFontsReady()]);
   const bmp = await createImageBitmap(blob);
+  const iw = bmp.width;
+  const ih = bmp.height;
+  const spec = frameSpec(fx.frame, iw, ih);
+  const Wt = iw + spec.l + spec.r;
+  const Ht = ih + spec.t + spec.b;
+  const k = Math.min(1, Math.sqrt(MAX_PIXELS / (Wt * Ht)));
   const cv = document.createElement('canvas');
-  cv.width = bmp.width;
-  cv.height = bmp.height;
+  cv.width = Math.round(Wt * k);
+  cv.height = Math.round(Ht * k);
   const ctx = cv.getContext('2d')!;
-  ctx.drawImage(bmp, 0, 0);
+  ctx.scale(k, k);
+  ctx.drawImage(bmp, spec.l, spec.t);
   bmp.close();
-  drawStamp(ctx, cv.width, cv.height, mode, state.stampDate);
-  return new Promise((resolve, reject) => cv.toBlob((b) => (b ? resolve(b) : reject(new Error('stamp'))), 'image/jpeg', 1));
+  if (hasBlend) {
+    const tmp = document.createElement('canvas');
+    tmp.width = iw;
+    tmp.height = ih;
+    drawBlend(tmp.getContext('2d')!, iw, ih, blendOpts());
+    ctx.globalCompositeOperation = 'screen';
+    ctx.drawImage(tmp, spec.l, spec.t);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  if (mode) {
+    ctx.save();
+    ctx.translate(spec.l, spec.t);
+    drawStamp(ctx, iw, ih, mode, state.stampDate);
+    ctx.restore();
+  }
+  drawFrame(ctx, spec, iw, ih, lines);
+  return new Promise((resolve, reject) => cv.toBlob((b) => (b ? resolve(b) : reject(new Error('compose'))), 'image/jpeg', 1));
 }
 
 async function saveAll(): Promise<void> {
@@ -994,6 +1123,26 @@ $<HTMLInputElement>('refImg').addEventListener('change', async (e) => {
     URL.revokeObjectURL(url);
   }
 });
+$<HTMLInputElement>('secondImg').addEventListener('change', async (e) => {
+  const input = e.target as HTMLInputElement;
+  const f = input.files?.[0];
+  input.value = '';
+  if (!f) return;
+  const url = URL.createObjectURL(f);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    state.fx.second = fitToCanvas(img, img.naturalWidth, img.naturalHeight);
+    if (state.fx.amt <= 0) state.fx.amt = 0.5;
+    schedule();
+    showTab('frame');
+  } catch {
+    toast(t('loadFail'));
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+});
 lutIn.addEventListener('change', () => {
   const f = lutIn.files?.[0];
   if (f) void importLut(f);
@@ -1030,7 +1179,7 @@ btnCompare.addEventListener('click', () => {
 const grip = splitEl.querySelector<HTMLElement>('.grip')!;
 let dragging = false;
 const moveTo = (clientX: number) => {
-  const r = frame.getBoundingClientRect();
+  const r = view.getBoundingClientRect();
   setSplit((clientX - r.left) / r.width);
 };
 grip.addEventListener('pointerdown', (e) => {

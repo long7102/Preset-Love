@@ -99,6 +99,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
 }
 .frame { position: relative; line-height: 0; border-radius: 16px; overflow: hidden; }
 #view { width: 100%; height: 100%; display: block; -webkit-touch-callout: none; }
+.imgbox { position: absolute; }
+#blendView { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; mix-blend-mode: screen; }
+#frameView { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #view.picking { cursor: crosshair; }
 
 .empty { padding: 36px 28px 32px; max-width: 420px; width: calc(100% - 32px); background: var(--ivory); color: #14110b; border-radius: 22px; }
@@ -187,7 +190,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
 .tabs {
   flex: none;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--line); /* taste-skill-ignore */
 }
@@ -545,3 +548,10 @@ input.color::-moz-color-swatch { border: 0; border-radius: 8px; }
 #camShutter[data-rec] i { width: 28px; height: 28px; border-radius: 7px; background: #e5352b; }
 .cam-rec { position: absolute; z-index: 3; top: 12px; left: 50%; transform: translateX(-50%); padding: 4px 12px; border-radius: 999px; background: rgba(0,0,0,0.55); color: #fff; font-size: 14px; font-variant-numeric: tabular-nums; }
 .cam-rec::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: #e5352b; }
+
+/* Khung, chữ, ngày */
+input, textarea { -webkit-user-select: text; user-select: text; }
+.text-in { width: 100%; margin: 4px 0 10px; padding: 13px 14px; background: var(--raise); border: 0; border-radius: var(--radius); color: var(--ink); font: inherit; font-size: 16px; }
+.text-in::placeholder { color: var(--muted); }
+.date-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+.date-row input { padding: 10px 12px; background: var(--raise); border: 0; border-radius: var(--radius); color: var(--ink); font: inherit; font-size: 16px; color-scheme: dark; }

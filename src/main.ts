@@ -12,6 +12,7 @@ import { Camera } from './camera';
 import { Collage } from './collage';
 import { drawStamp, stampReady } from './stamp';
 import { showSocial } from './social';
+import { extractLook } from './extract';
 import { canisterSvg } from './film';
 import { guideSeen, showGuide } from './guide';
 import { addRecent, clearRecent, listRecent } from './history';
@@ -717,6 +718,7 @@ function tabPresets(): void {
     b.addEventListener('click', fn);
     to.append(b);
   };
+  add(t('fromPhoto'), () => $<HTMLInputElement>('refImg').click());
   add(t('savePreset'), () => {
     const name = (prompt(t('namePrompt'), '') ?? '').trim().slice(0, 40);
     if (!name) return;
@@ -958,6 +960,37 @@ fileIn.addEventListener('change', () => {
   const list = [...(fileIn.files ?? [])];
   if (list.length) void loadFiles(list);
   fileIn.value = '';
+});
+$<HTMLInputElement>('refImg').addEventListener('change', async (e) => {
+  const input = e.target as HTMLInputElement;
+  const f = input.files?.[0];
+  input.value = '';
+  if (!f) return;
+  const url = URL.createObjectURL(f);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    state.params = extractLook(img, img.naturalWidth, img.naturalHeight);
+    state.activePreset = null;
+    state.intensity = 1;
+    schedule();
+    showTab('presets');
+    const name = (prompt(t('fromPhotoName'), '') ?? '').trim().slice(0, 40);
+    if (name) {
+      state.userPresets.push({ id: 'u' + Date.now(), name, p: cloneParams(state.params) });
+      saveUserPresets();
+      state.cat = 'mine';
+      toast(t('presetSaved'));
+      showTab('presets');
+    } else {
+      toast(t('fromPhotoDone'));
+    }
+  } catch {
+    toast(t('loadFail'));
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 });
 lutIn.addEventListener('change', () => {
   const f = lutIn.files?.[0];

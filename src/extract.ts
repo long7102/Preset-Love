@@ -35,6 +35,8 @@ export function extractLook(src: CanvasImageSource, w: number, h: number): Param
   cv.width = cw;
   cv.height = ch;
   const ctx = cv.getContext('2d', { willReadFrequently: true })!;
+  ctx.fillStyle = '#808080'; // vùng trong suốt thành xám trung tính, không làm lệch số đo
+  ctx.fillRect(0, 0, cw, ch);
   ctx.drawImage(src, 0, 0, cw, ch);
   const px = ctx.getImageData(0, 0, cw, ch).data;
   const n = cw * ch;
@@ -71,22 +73,28 @@ export function extractLook(src: CanvasImageSource, w: number, h: number): Param
 
   const p = cloneParams(DEFAULTS);
 
-  if (sat < 0.05) {
+  // Chỉ coi là đen trắng khi đủ nhiều điểm ảnh được đo và độ đậm màu thật sự gần 0
+  const enough = satN >= n * 0.1;
+  if (enough && sat < 0.05) {
     p.mono = 1; // ảnh đen trắng
   } else {
-    p.saturation = clamp((sat / 0.38 - 1) * 0.7, -0.8, 0.8);
+    if (enough) p.saturation = clamp((sat / 0.38 - 1) * 0.7, -0.8, 0.8);
     const warm = (meanR - meanB) / Math.max(meanR + meanB, 1e-3);
     p.temperature = clamp((warm - 0.05) * 3, -0.6, 0.6);
     const gDev = meanG / Math.max((meanR + meanB) / 2, 1e-3) - 1;
     p.tint = clamp(-(gDev - 0.03) / 0.2, -0.5, 0.5);
   }
-  p.exposure = clamp((meanY - 0.45) * 1.3, -0.5, 0.5);
-  p.contrast = clamp((sdY / 0.25 - 1) * 0.8, -0.6, 0.6);
+  // Độ sáng/tương phản của cảnh chỉ ảnh hưởng nhẹ, để bộ lọc không làm tối hay gắt cả ảnh khác
+  p.exposure = clamp((meanY - 0.45) * 0.5, -0.2, 0.2);
+  p.contrast = clamp((sdY / 0.25 - 1) * 0.4, -0.3, 0.3);
   p.fade = clamp((p2 - 0.015) / 0.12, 0, 1);
 
   const tone = (acc: number[]): [string, number] | null => {
     if (acc[3] < n * 0.02) return null;
-    const r = acc[0] / acc[3], g = acc[1] / acc[3], b = acc[2] / acc[3];
+    // Chỉ lấy phần màu lệch so với tông chung của cả ảnh, vì tông chung đã nằm ở độ ấm/lạnh và xanh/hồng
+    const ar = acc[0] / acc[3], ag = acc[1] / acc[3], ab = acc[2] / acc[3];
+    const y = luma(ar, ag, ab);
+    const r = clamp(y + ar - meanR, 0, 1), g = clamp(y + ag - meanG, 0, 1), b = clamp(y + ab - meanB, 0, 1);
     const mx = Math.max(r, g, b);
     const chroma = (mx - Math.min(r, g, b)) / Math.max(mx, 1e-3);
     return [toneColor(r, g, b), clamp(chroma * 1.3, 0, 0.4)];
@@ -98,7 +106,7 @@ export function extractLook(src: CanvasImageSource, w: number, h: number): Param
 
   if (cN && eN) {
     const c = cY / cN, e = eY / eN;
-    p.vignette = clamp(((c - e) / Math.max(c, 0.05)) * 0.9, 0, 0.6);
+    p.vignette = clamp(((c - e) / Math.max(c, 0.05)) * 0.45, 0, 0.3);
   }
   return p;
 }

@@ -976,6 +976,8 @@ $<HTMLInputElement>('refImg').addEventListener('change', async (e) => {
     state.intensity = 1;
     schedule();
     showTab('presets');
+    // đợi ảnh vẽ lại xong rồi mới hỏi tên, để người dùng thấy kết quả
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     const name = (prompt(t('fromPhotoName'), '') ?? '').trim().slice(0, 40);
     if (name) {
       state.userPresets.push({ id: 'u' + Date.now(), name, p: cloneParams(state.params) });

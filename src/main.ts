@@ -23,6 +23,7 @@ const state = {
   pickMode: false,
   loaded: false,
   tab: 'presets',
+  param: 'exposure' as NumKey,
   cat: 'all',
   band: 0,
   picked: '#ff7aa8',
@@ -110,7 +111,7 @@ function schedule(): void {
 
 function layout(): void {
   if (!state.loaded) return;
-  const pad = 0;
+  const pad = 12;
   const bw = stage.clientWidth - pad * 2;
   const bh = stage.clientHeight - pad * 2;
   if (bw <= 0 || bh <= 0) return;
@@ -269,6 +270,7 @@ function paintThumb(cv: HTMLCanvasElement, p: Params): void {
 // ---------- Thành phần UI ----------
 function slider(opts: {
   label: string; min: number; max: number; get: () => number; set: (v: number) => void; def: number;
+  onInput?: () => void;
 }): HTMLElement {
   const row = h('div', 'row');
   const lab = h('label');
@@ -280,36 +282,29 @@ function slider(opts: {
   input.min = String(Math.round(opts.min * 100));
   input.max = String(Math.round(opts.max * 100));
   input.step = '1';
-  // Phần đã chỉnh được tô từ điểm 0 (hoặc từ đầu thanh nếu không có giá trị âm).
-  const paintTrack = () => {
-    const lo = Number(input.min);
-    const hi = Number(input.max);
-    const zero = lo < 0 ? (0 - lo) / (hi - lo) : 0;
-    const cur = (Number(input.value) - lo) / (hi - lo);
-    const a = Math.min(zero, cur) * 100;
-    const b = Math.max(zero, cur) * 100;
-    input.style.setProperty('--track', `linear-gradient(to right, var(--line) ${a}%, var(--ink) ${a}%, var(--ink) ${b}%, var(--line) ${b}%)`); // taste-skill-ignore: hard-stop fill of the slider track (data, not decoration)
-  };
   const sync = () => {
     const v = Math.round(opts.get() * 100);
     input.value = String(v);
     out.textContent = String(v);
-    paintTrack();
   };
   sync();
   input.addEventListener('input', () => {
     opts.set(Number(input.value) / 100);
     out.textContent = input.value;
-    paintTrack();
+    opts.onInput?.();
     schedule();
   });
   out.addEventListener('click', () => {
     opts.set(opts.def);
     sync();
+    opts.onInput?.();
     schedule();
   });
   lab.append(out);
-  row.append(lab, input);
+  // Thước kẻ: vạch chia nằm sau thanh trượt, con trượt là vạch vàng
+  const ruler = h('div', 'ruler' + (opts.min < 0 ? ' bi' : ''));
+  ruler.append(input);
+  row.append(lab, ruler);
   return row;
 }
 
@@ -341,12 +336,22 @@ async function copyText(text: string): Promise<void> {
 }
 
 // ---------- Các tab ----------
-const TABS = ['presets', 'light', 'color', 'hsl', 'tone', 'palette'];
+const TABS = ['presets', 'adjust', 'hsl', 'tone', 'palette'];
+
+// Biểu tượng thanh tab (nét 1.7px, cùng bộ với thanh công cụ)
+const TAB_ICONS: Record<string, string> = {
+  presets: '<rect x="3.5" y="7.5" width="13" height="12" rx="2"/><path d="M8 4.5h10.5a1 1 0 0 1 1 1V16"/>',
+  adjust: '<path d="M4.5 8h15M4.5 16h15"/><circle cx="9" cy="8" r="2.4"/><circle cx="15.5" cy="16" r="2.4"/>',
+  hsl: '<circle cx="9.2" cy="10" r="4.6"/><circle cx="14.8" cy="10" r="4.6"/><circle cx="12" cy="15" r="4.6"/>',
+  tone: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" class="fill"/>',
+  palette: '<path d="M12 4a8 8 0 1 0 0 16c1.6 0 2.2-1 1.7-2.1s0-2.1 1.6-2.1H17a3 3 0 0 0 3-3A8 8 0 0 0 12 4z"/><circle cx="8" cy="11" r="1"/><circle cx="12" cy="8" r="1"/><circle cx="16" cy="10.5" r="1"/>',
+};
 
 function buildTabs(): void {
   tabsEl.textContent = '';
   for (const id of TABS) {
-    const b = h('button', 'tab' + (id === state.tab ? ' active' : ''), t('tab.' + id));
+    const b = h('button', 'tab' + (id === state.tab ? ' active' : ''));
+    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${TAB_ICONS[id]}</svg><span>${t('tab.' + id)}</span>`;
     b.addEventListener('click', () => showTab(id));
     tabsEl.append(b);
   }
@@ -359,16 +364,48 @@ function showTab(id: string): void {
   bodyEl.scrollTop = 0;
   if (!state.loaded) return;
   const builders: Record<string, () => void> = {
-    presets: tabPresets, light: tabLight, color: tabColor, hsl: tabHsl, tone: tabTone, palette: tabPalette,
+    presets: tabPresets, adjust: tabAdjust, hsl: tabHsl, tone: tabTone, palette: tabPalette,
   };
   builders[id]();
 }
 
-function tabLight(): void {
-  bodyEl.append(...ctlSliders(LIGHT));
-}
-function tabColor(): void {
-  bodyEl.append(...ctlSliders(COLOR));
+// Một hàng tham số cuộn ngang + một thước kẻ cho tham số đang chọn
+function tabAdjust(): void {
+  const ctls = [...LIGHT, ...COLOR];
+  const strip = h('div', 'params');
+  const holder = h('div', 'param-ruler');
+  const buttons = new Map<NumKey, HTMLButtonElement>();
+
+  const refresh = (c: Ctl) => {
+    const b = buttons.get(c.key)!;
+    const v = Math.round(state.params[c.key] * 100);
+    b.classList.toggle('changed', v !== 0);
+    b.querySelector('em')!.textContent = String(v);
+  };
+  const show = (c: Ctl) => {
+    state.param = c.key;
+    buttons.forEach((b, k) => b.classList.toggle('active', k === c.key));
+    holder.textContent = '';
+    holder.append(
+      slider({
+        label: t('p.' + c.key), min: c.min, max: c.max, def: DEFAULTS[c.key],
+        get: () => state.params[c.key],
+        set: (v) => { state.params[c.key] = v; },
+        onInput: () => refresh(c),
+      }),
+    );
+  };
+  for (const c of ctls) {
+    const b = h('button', 'param');
+    b.innerHTML = `<span>${t('p.' + c.key)}</span><em></em>`;
+    b.addEventListener('click', () => show(c));
+    buttons.set(c.key, b);
+    strip.append(b);
+  }
+  bodyEl.append(strip, holder);
+  ctls.forEach(refresh);
+  show(ctls.find((c) => c.key === state.param) ?? ctls[0]);
+  buttons.get(state.param)?.scrollIntoView({ inline: 'center', block: 'nearest' });
 }
 function tabHsl(): void {
   const bands = h('div', 'bands');
@@ -468,8 +505,7 @@ function fillThumbs(): void {
   const none = h('button', 'thumb' + (state.activePreset === null ? ' active' : ''));
   none.dataset.id = '';
   const nc = h('canvas');
-  nc.width = 216;
-  nc.height = 144;
+  nc.width = nc.height = 160;
   none.append(nc, h('span', '', t('none')));
   paintThumb(nc, DEFAULTS);
   none.addEventListener('click', () => applyPreset(null));
@@ -481,8 +517,7 @@ function fillThumbs(): void {
     const b = h('button', 'thumb' + (pr.id === state.activePreset ? ' active' : ''));
     b.dataset.id = pr.id;
     const cv = h('canvas');
-    cv.width = 216;
-    cv.height = 144;
+    cv.width = cv.height = 160;
     b.append(cv, h('span', '', pr.name));
     paintThumb(cv, pr.p);
     b.addEventListener('click', () => applyPreset(pr.id));

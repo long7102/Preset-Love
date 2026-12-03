@@ -19,12 +19,11 @@ const dict: Record<string, [string, string]> = {
   resetDone: ['Đã đặt lại', 'Reset done'],
 
   'tab.presets': ['Preset', 'Presets'],
-  'tab.light': ['Sáng', 'Light'],
-  'tab.color': ['Màu', 'Color'],
+  'tab.adjust': ['Chỉnh', 'Adjust'],
   'tab.hsl': ['HSL', 'HSL'],
   'tab.tone': ['Tông', 'Tone'],
   fxTitle: ['Viền và hạt phim', 'Vignette and grain'],
-  'tab.palette': ['Bảng màu', 'Palette'],
+  'tab.palette': ['Màu', 'Colors'],
 
   'cat.all': ['Tất cả', 'All'],
   'cat.film': ['Phim', 'Film'],

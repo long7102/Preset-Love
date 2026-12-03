@@ -462,7 +462,7 @@ function canister(id: string, name: string, active: boolean): HTMLElement {
   const b = h('button', 'film' + (active ? ' active' : ''));
   b.dataset.id = id;
   const can = h('span', 'can');
-  can.innerHTML = canisterSvg(id, name);
+  can.innerHTML = canisterSvg(id);
   b.append(can, h('span', 'fname', name));
   return b;
 }
@@ -517,6 +517,7 @@ function fillThumbs(): void {
     }
     thumbsEl.append(b);
   }
+  thumbsEl.querySelector('.active')?.scrollIntoView({ inline: 'center', block: 'nearest' });
 }
 
 function tabPresets(): void {

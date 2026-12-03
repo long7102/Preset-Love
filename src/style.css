@@ -7,6 +7,13 @@
 */
 @import '@fontsource-variable/archivo/wdth.css';
 @import '@fontsource/cormorant-garamond/latin-300.css';
+@import '@fontsource/bebas-neue/latin-400.css';
+@import '@fontsource/anton/latin-400.css';
+@import '@fontsource/abril-fatface/latin-400.css';
+@import '@fontsource/special-elite/latin-400.css';
+@import '@fontsource/space-mono/latin-700.css';
+@import '@fontsource/playfair-display/latin-700.css';
+@import '@fontsource/playfair-display/latin-700-italic.css';
 @import '@fontsource/cormorant-garamond/latin-300-italic.css';
 
 :root {

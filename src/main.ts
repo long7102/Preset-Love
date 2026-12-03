@@ -162,7 +162,10 @@ async function loadFile(file: File): Promise<void> {
 }
 
 function setSource(c: HTMLCanvasElement, record = true): void {
-  if (record) void addRecent(c);
+  thumbCache.clear();
+  thumbQueue.length = 0;
+  // Lưu lịch sử sau khi ảnh đã hiện xong, để không làm khựng lúc mở ảnh
+  if (record) setTimeout(() => void addRecent(c), 1500);
   renderer.setImage(c);
   state.loaded = true;
   state.params = cloneParams(DEFAULTS);
@@ -214,7 +217,44 @@ function applyPreset(id: string | null): void {
   document.querySelectorAll<HTMLElement>('.thumb, .film').forEach((el) => el.classList.toggle('active', el.dataset.id === (id ?? '')));
 }
 
-function paintThumb(cv: HTMLCanvasElement, p: Params): void {
+// Thumbnail được vẽ dần (vài cái mỗi khung hình) và nhớ lại, để chuyển tab không bị khựng
+const thumbCache = new Map<string, HTMLCanvasElement>();
+const thumbQueue: [HTMLCanvasElement, Params, string][] = [];
+let thumbBusy = false;
+
+function pumpThumbs(): void {
+  let n = 0;
+  while (thumbQueue.length && n < 3) {
+    const [cv, p, key] = thumbQueue.shift()!;
+    if (!cv.isConnected) continue;
+    let cache = thumbCache.get(key);
+    if (!cache) {
+      cache = document.createElement('canvas');
+      cache.width = cache.height = 160;
+      drawThumb(cache, p);
+      thumbCache.set(key, cache);
+    }
+    cv.getContext('2d')!.drawImage(cache, 0, 0);
+    n++;
+  }
+  if (thumbQueue.length) requestAnimationFrame(pumpThumbs);
+  else thumbBusy = false;
+}
+
+function paintThumb(cv: HTMLCanvasElement, p: Params, key: string): void {
+  const hit = thumbCache.get(key);
+  if (hit) {
+    cv.getContext('2d')!.drawImage(hit, 0, 0);
+    return;
+  }
+  thumbQueue.push([cv, p, key]);
+  if (!thumbBusy) {
+    thumbBusy = true;
+    requestAnimationFrame(pumpThumbs);
+  }
+}
+
+function drawThumb(cv: HTMLCanvasElement, p: Params): void {
   thumbR.draw(p, {});
   const s = thumbR.canvas;
   const ar = cv.width / cv.height; // khung phim 3:2
@@ -479,7 +519,7 @@ function fillThumbs(): void {
   const nc = h('canvas');
   nc.width = nc.height = 160;
   none.append(nc, h('span', '', t('none')));
-  paintThumb(nc, DEFAULTS);
+  paintThumb(nc, DEFAULTS, '');
   none.addEventListener('click', () => applyPreset(null));
   if (cans) {
     const c0 = canister('', t('none'), state.activePreset === null);
@@ -501,7 +541,7 @@ function fillThumbs(): void {
     const cv = h('canvas');
     cv.width = cv.height = 160;
     b.append(cv, h('span', '', pr.name));
-    paintThumb(cv, pr.p);
+    paintThumb(cv, pr.p, pr.id);
     b.addEventListener('click', () => applyPreset(pr.id));
     if (pr.mine) {
       const del = h('span', 'del', '×');

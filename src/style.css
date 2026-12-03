@@ -432,7 +432,7 @@ input.color::-moz-color-swatch { border: 0; border-radius: 8px; }
 .film { flex: none; width: 100px; text-align: center; color: var(--muted); font-size: 11px; line-height: 1.25; }
 .film.active { color: var(--ink); }
 .film .can { display: block; width: 96px; margin: 0 auto 4px; padding: 0; border-radius: 12px; }
-.film .can svg { display: block; filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.7)); } /* taste-skill-ignore */
+.film .can svg { display: block; }
 .film.active .can { outline: 2px solid var(--amber); outline-offset: 1px; }
 .film .fname { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 

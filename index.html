@@ -23,10 +23,15 @@
         </div>
         <div class="top-actions">
           <button id="btnLang" class="link" aria-label="Language">VI</button>
-          <button id="btnOpen" class="link" data-i18n="open">Mở ảnh</button>
-          <button id="btnCamera" class="link icon" data-i18n-title="camera" title="Chụp ảnh">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.2-2h6.6l1.2 2h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z" /><circle cx="12" cy="13" r="3.4" /></svg>
-          </button>
+          <div class="add">
+            <button id="btnAdd" class="link icon" data-i18n-title="add" title="Thêm ảnh" aria-haspopup="true">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            </button>
+            <div id="addMenu" class="menu" hidden>
+              <button id="btnOpen" data-i18n="chooseBtn">Chọn ảnh</button>
+              <button id="btnCamera" data-i18n="camera">Chụp ảnh</button>
+            </div>
+          </div>
           <button id="btnSave" class="btn primary" data-i18n="save" disabled>Lưu</button>
         </div>
       </header>

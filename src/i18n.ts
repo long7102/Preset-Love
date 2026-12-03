@@ -3,7 +3,7 @@ export type Lang = 'vi' | 'en';
 // [tiếng Việt, English]
 // Nguyên tắc: dùng từ người dùng bình thường hiểu được, tránh thuật ngữ nhiếp ảnh (HSL, tông, cường độ...).
 const dict: Record<string, [string, string]> = {
-  open: ['Mở ảnh', 'Open'],
+  add: ['Thêm ảnh', 'Add photo'],
   save: ['Lưu', 'Save'],
   chooseTitle: ['Chọn một tấm ảnh để bắt đầu', 'Choose a photo to start'],
   chooseHint: ['Ảnh được xử lý ngay trên máy bạn, không tải lên đâu cả.', 'Photos are processed on your device and never uploaded.'],
@@ -32,7 +32,6 @@ const dict: Record<string, [string, string]> = {
   'tab.adjust': ['Chỉnh', 'Adjust'],
   'tab.hsl': ['Từng màu', 'Each color'],
   'tab.tone': ['Phối màu', 'Tint'],
-  'tab.palette': ['Màu', 'Colors'],
   fxTitle: ['Hiệu ứng thêm', 'Extra effects'],
 
   'cat.all': ['Tất cả', 'All'],

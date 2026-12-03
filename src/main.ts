@@ -291,7 +291,7 @@ async function copyText(text: string): Promise<void> {
 }
 
 // ---------- Các tab ----------
-const TABS = ['presets', 'adjust', 'hsl', 'tone', 'palette'];
+const TABS = ['presets', 'adjust', 'hsl', 'tone'];
 
 // Biểu tượng thanh tab (nét 1.7px, cùng bộ với thanh công cụ)
 const TAB_ICONS: Record<string, string> = {
@@ -299,7 +299,6 @@ const TAB_ICONS: Record<string, string> = {
   adjust: '<path d="M4.5 8h15M4.5 16h15"/><circle cx="9" cy="8" r="2.4"/><circle cx="15.5" cy="16" r="2.4"/>',
   hsl: '<circle cx="9.2" cy="10" r="4.6"/><circle cx="14.8" cy="10" r="4.6"/><circle cx="12" cy="15" r="4.6"/>',
   tone: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" class="fill"/>',
-  palette: '<path d="M12 4a8 8 0 1 0 0 16c1.6 0 2.2-1 1.7-2.1s0-2.1 1.6-2.1H17a3 3 0 0 0 3-3A8 8 0 0 0 12 4z"/><circle cx="8" cy="11" r="1"/><circle cx="12" cy="8" r="1"/><circle cx="16" cy="10.5" r="1"/>',
 };
 
 function buildTabs(): void {
@@ -319,7 +318,7 @@ function showTab(id: string): void {
   bodyEl.scrollTop = 0;
   if (!state.loaded) return;
   const builders: Record<string, () => void> = {
-    presets: tabPresets, adjust: tabAdjust, hsl: tabHsl, tone: tabTone, palette: tabPalette,
+    presets: tabPresets, adjust: tabAdjust, hsl: tabHsl, tone: tabTone,
   };
   builders[id]();
 }
@@ -407,6 +406,7 @@ function tabTone(): void {
   );
   bodyEl.append(h('div', 'subtitle', t('fxTitle')), ...ctlSliders(FX));
   for (const c of FX) bodyEl.append(h('p', 'hint', t('p.' + c.key) + ': ' + t('hint.' + c.key)));
+  tabPalette();
 }
 
 function tabPalette(): void {
@@ -417,7 +417,7 @@ function tabPalette(): void {
     const b = h('button', 'swatch');
     b.style.background = hex;
     b.title = hex;
-    b.addEventListener('click', () => { state.picked = hex; showTab('palette'); });
+    b.addEventListener('click', () => { state.picked = hex; showTab('tone'); });
     sw.append(b);
   }
   bodyEl.append(sw);
@@ -628,6 +628,11 @@ async function importLut(file: File): Promise<void> {
 }
 
 // ---------- Sự kiện ----------
+// Nút + gom Chọn ảnh và Chụp ảnh vào một menu nhỏ
+const addMenu = $('addMenu');
+const closeMenu = () => { addMenu.hidden = true; };
+$('btnAdd').addEventListener('click', (e) => { e.stopPropagation(); addMenu.hidden = !addMenu.hidden; });
+document.addEventListener('click', closeMenu);
 $('btnOpen').addEventListener('click', () => fileIn.click());
 $('btnChoose').addEventListener('click', () => fileIn.click());
 btnSave.addEventListener('click', saveImage);
@@ -706,7 +711,7 @@ view.addEventListener('click', (e) => {
   btnPick.classList.remove('on');
   view.classList.remove('picking');
   toast(state.picked.toUpperCase());
-  showTab('palette');
+  showTab('tone');
 });
 
 // Camera trực tiếp: chụp xong chuyển thẳng vào phần chỉnh ảnh với bộ lọc đã chọn

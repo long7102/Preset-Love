@@ -177,7 +177,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
 .tabs {
   flex: none;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--line); /* taste-skill-ignore */
 }
@@ -405,3 +405,9 @@ input.color::-moz-color-swatch { border: 0; border-radius: 8px; }
   .top-actions { gap: 2px; }
   .top .link { padding-left: 8px; padding-right: 8px; }
 }
+
+/* Menu của nút + */
+.add { position: relative; }
+.menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 10; min-width: 160px; display: flex; flex-direction: column; padding: 6px; background: var(--raise); border-radius: var(--radius); }
+.menu button { text-align: left; padding: 12px 14px; font-size: 15px; color: var(--ink); border-radius: 8px; }
+.menu button:hover { background: var(--line); }

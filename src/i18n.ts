@@ -17,6 +17,7 @@ const dict: Record<string, [string, string]> = {
   socialPost: ['Bài đăng', 'Feed post'],
   socialStory: ['Story', 'Story'],
   saveAll: ['Lưu tất cả', 'Save all'],
+  gapLabel: ['Độ dày viền', 'Border width'],
   collage: ['Ghép ảnh', 'Collage'],
   collageDone: ['Xong', 'Done'],
   collageEmpty: ['Hãy chọn ít nhất một ảnh', 'Choose at least one photo'],

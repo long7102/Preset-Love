@@ -29,7 +29,7 @@ const LAYOUTS: Cell[][] = [
 ];
 
 const RATIOS: [string, number][] = [['1:1', 1], ['4:5', 4 / 5], ['9:16', 9 / 16], ['3:4', 3 / 4]];
-const GAPS = [0, 0.008, 0.022];
+const MAX_GAP = 0.05;
 const BGS = ['#ffffff', '#0b0b0b', '#ebe5d3'];
 const MAX_SLOTS = 9;
 const IMG_SIDE = 2400;
@@ -46,13 +46,14 @@ export class Collage {
   private root = document.getElementById('collage')!;
   private layout = 0;
   private ratio = 0;
-  private gap = 1;
+  private gap = 0.012;
   private bg = 0;
   private slots: (Slot | null)[] = new Array(MAX_SLOTS).fill(null);
   private canvas!: HTMLCanvasElement;
   private stage!: HTMLElement;
   private layoutsEl!: HTMLElement;
   private optsEl!: HTMLElement;
+  private sliderEl!: HTMLElement;
   private input!: HTMLInputElement;
   private target = -1;
   private built = false;
@@ -100,7 +101,8 @@ export class Collage {
     const bottom = h('div', 'col-bottom');
     this.layoutsEl = h('div', 'col-layouts');
     this.optsEl = h('div', 'col-opts');
-    bottom.append(this.layoutsEl, this.optsEl);
+    this.sliderEl = h('div');
+    bottom.append(this.layoutsEl, this.sliderEl, this.optsEl);
 
     this.input = h('input');
     this.input.type = 'file';
@@ -170,6 +172,7 @@ export class Collage {
   private refresh(): void {
     const t = this.hooks.t;
     this.layoutsEl.textContent = '';
+    this.sliderEl.replaceChildren(this.buildSlider());
     LAYOUTS.forEach((cells, i) => {
       const b = h('button', 'col-layout' + (i === this.layout ? ' on' : ''));
       b.setAttribute('aria-label', String(cells.length));
@@ -187,9 +190,25 @@ export class Collage {
       this.optsEl.append(b);
     };
     opt(RATIOS[this.ratio][0], () => { this.ratio = (this.ratio + 1) % RATIOS.length; this.refresh(); });
-    opt(t('gap.' + this.gap), () => { this.gap = (this.gap + 1) % GAPS.length; this.refresh(); });
     opt(t('bg.' + this.bg), () => { this.bg = (this.bg + 1) % BGS.length; this.refresh(); });
     this.render();
+  }
+
+  private buildSlider(): HTMLElement {
+    const wrap = h('label', 'col-slider');
+    const name = h('span', '', this.hooks.t('gapLabel'));
+    const input = h('input');
+    input.type = 'range';
+    input.min = '0';
+    input.max = '100';
+    input.value = String(Math.round((this.gap / MAX_GAP) * 100));
+    input.setAttribute('aria-label', this.hooks.t('gapLabel'));
+    input.addEventListener('input', () => {
+      this.gap = (Number(input.value) / 100) * MAX_GAP;
+      this.render();
+    });
+    wrap.append(name, input);
+    return wrap;
   }
 
   private frameSize(maxW: number, maxH: number): [number, number] {
@@ -212,7 +231,7 @@ export class Collage {
   }
 
   private geometry(W: number, H: number): { x: number; y: number; w: number; h: number }[] {
-    const g = GAPS[this.gap] * Math.min(W, H);
+    const g = this.gap * Math.min(W, H);
     return LAYOUTS[this.layout].map((c) => ({ x: c.x * W + g, y: c.y * H + g, w: c.w * W - 2 * g, h: c.h * H - 2 * g }));
   }
 

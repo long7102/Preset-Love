@@ -9,6 +9,7 @@ import { parseCube } from './lut';
 import { extractPalette } from './palette';
 import { getLang, setLang, t } from './i18n';
 import { Camera } from './camera';
+import { Collage } from './collage';
 import { canisterSvg } from './film';
 import { guideSeen, showGuide } from './guide';
 import { addRecent, clearRecent, listRecent } from './history';
@@ -532,6 +533,17 @@ function canister(id: string, name: string, active: boolean): HTMLElement {
 
 let thumbsEl: HTMLElement | null = null;
 
+// Màu thanh tên dưới mỗi bộ lọc (như nhãn phim), xoay vòng theo thứ tự
+const TAG_COLORS = ['#b9892a', '#8f9b2c', '#c0532f', '#4c6aa8', '#7d7a72', '#2f7f6b', '#a0476a', '#6b5a9e'];
+
+function thumbBody(cv: HTMLCanvasElement, name: string, i: number): HTMLElement[] {
+  const frame = h('span', 'frame');
+  frame.append(cv);
+  const tag = h('span', 'tag', name);
+  tag.style.background = TAG_COLORS[i % TAG_COLORS.length];
+  return [frame, tag];
+}
+
 function fillThumbs(): void {
   if (!thumbsEl) return;
   thumbsEl.textContent = '';
@@ -541,7 +553,7 @@ function fillThumbs(): void {
   none.dataset.id = '';
   const nc = h('canvas');
   nc.width = nc.height = 160;
-  none.append(nc, h('span', '', t('none')));
+  none.append(...thumbBody(nc, t('none'), 4));
   paintThumb(nc, DEFAULTS, '');
   none.addEventListener('click', () => applyPreset(null));
   if (cans) {
@@ -552,7 +564,7 @@ function fillThumbs(): void {
 
   const list = allPresets().filter((x) => state.cat === 'all' || x.cat === state.cat);
   if (state.cat === 'mine' && list.length === 0) thumbsEl.append(h('p', 'hint', t('noMine')));
-  for (const pr of list) {
+  for (const [idx, pr] of list.entries()) {
     if (cans) {
       const c = canister(pr.id, pr.name, pr.id === state.activePreset);
       c.addEventListener('click', () => applyPreset(pr.id));
@@ -563,7 +575,7 @@ function fillThumbs(): void {
     b.dataset.id = pr.id;
     const cv = h('canvas');
     cv.width = cv.height = 160;
-    b.append(cv, h('span', '', pr.name));
+    b.append(...thumbBody(cv, pr.name, idx));
     paintThumb(cv, pr.p, pr.id);
     b.addEventListener('click', () => applyPreset(pr.id));
     if (pr.mine) {
@@ -866,6 +878,15 @@ const camera = new Camera({
   },
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden && camera.isOpen) camera.close(); });
+const collage = new Collage({
+  t,
+  toast,
+  onDone: (frameCanvas) => {
+    setSource(fitToCanvas(frameCanvas, frameCanvas.width, frameCanvas.height));
+    showTab('presets');
+  },
+});
+$('btnCollage').addEventListener('click', () => collage.open());
 $('btnGuide').addEventListener('click', () => showGuide(t));
 $('btnCamera').addEventListener('click', () => void camera.open());
 $('btnShoot').addEventListener('click', () => void camera.open());

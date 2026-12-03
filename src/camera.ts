@@ -1,5 +1,5 @@
-// Camera trực tiếp: mở camera, áp bộ lọc theo thời gian thực bằng cùng shader với phần chỉnh ảnh, rồi chụp.
-// Ảnh chụp được chuyển sang phần chỉnh ảnh cùng bộ lọc đang chọn, nên vẫn chỉnh tiếp và lưu như ảnh thường.
+// Camera trực tiếp như một máy ảnh nhỏ: bộ lọc thời gian thực, zoom, đổi ống kính (siêu rộng), tỉ lệ khung,
+// lưới 9 ô và hẹn giờ. Ảnh chụp chuyển sang phần chỉnh ảnh cùng bộ lọc đang chọn.
 import { Renderer } from './renderer';
 import { DEFAULTS, Params, cloneParams, mixParams } from './params';
 
@@ -18,31 +18,81 @@ export interface CameraHooks {
   onCapture: (frame: HTMLCanvasElement, params: Params, presetId: string | null) => void;
 }
 
-const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const $ = <T extends HTMLElement | SVGElement>(id: string) => document.getElementById(id) as unknown as T;
+
+const RATIOS: { label: string; value: number | null }[] = [
+  { label: 'Auto', value: null },
+  { label: '1:1', value: 1 },
+  { label: '4:3', value: 3 / 4 },
+  { label: '16:9', value: 9 / 16 },
+];
+const TIMERS = [0, 3, 10];
+const MAX_ZOOM = 5;
 
 export class Camera {
-  private root = $('cam');
+  private root = $<HTMLElement>('cam');
   private canvas = $<HTMLCanvasElement>('camView');
-  private stage = $('camStage');
+  private stage = $<HTMLElement>('camStage');
   private video = $<HTMLVideoElement>('camVideo');
-  private msgEl = $('camMsg');
-  private listEl = $('camPresets');
+  private msgEl = $<HTMLElement>('camMsg');
+  private listEl = $<HTMLElement>('camPresets');
   private shutter = $<HTMLButtonElement>('camShutter');
+  private gridEl = $<SVGElement>('camGrid');
+  private countEl = $<HTMLElement>('camCount');
+  private ratioBtn = $<HTMLElement>('camRatio');
+  private timerBtn = $<HTMLElement>('camTimer');
+  private gridBtn = $<HTMLElement>('camGridBtn');
+  private zoomEl = $<HTMLElement>('camZoom');
   private r: Renderer | null = null;
   private stream: MediaStream | null = null;
   private facing: 'environment' | 'user' = 'environment';
+  private wideId: string | null = null;
+  private useWide = false;
   private params = cloneParams(DEFAULTS);
   private presetId: string | null = null;
+  private ratioIdx = 0;
+  private timerIdx = 0;
+  private zoom = 1;
+  private counting = 0;
   private raf = 0;
   private running = false;
+  private pointers = new Map<number, { x: number; y: number }>();
+  private pinch = { dist: 0, zoom: 1 };
 
   constructor(private hooks: CameraHooks) {
     $('camClose').addEventListener('click', () => this.close());
     $('camFlip').addEventListener('click', () => {
       this.facing = this.facing === 'environment' ? 'user' : 'environment';
+      this.useWide = false;
+      this.zoom = 1;
       void this.start();
     });
-    this.shutter.addEventListener('click', () => this.capture());
+    this.shutter.addEventListener('click', () => this.onShutter());
+    this.ratioBtn.addEventListener('click', () => {
+      this.ratioIdx = (this.ratioIdx + 1) % RATIOS.length;
+      this.updateTools();
+    });
+    this.timerBtn.addEventListener('click', () => {
+      this.timerIdx = (this.timerIdx + 1) % TIMERS.length;
+      this.updateTools();
+    });
+    this.gridBtn.addEventListener('click', () => {
+      this.gridEl.toggleAttribute('hidden');
+      this.updateTools();
+    });
+    // Chụm hai ngón để zoom
+    this.stage.addEventListener('pointerdown', (e) => {
+      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.pointers.size === 2) this.pinch = { dist: this.pinchDist(), zoom: this.zoom };
+    });
+    this.stage.addEventListener('pointermove', (e) => {
+      if (!this.pointers.has(e.pointerId)) return;
+      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.pointers.size === 2 && this.pinch.dist > 0) this.setZoom(this.pinch.zoom * (this.pinchDist() / this.pinch.dist));
+    });
+    const up = (e: PointerEvent) => this.pointers.delete(e.pointerId);
+    this.stage.addEventListener('pointerup', up);
+    this.stage.addEventListener('pointercancel', up);
     this.video.muted = true;
   }
 
@@ -60,14 +110,22 @@ export class Camera {
       return;
     }
     this.buildLists();
+    this.updateTools();
+    this.buildZoom();
     await this.start();
   }
 
   close(): void {
+    this.cancelCount();
     this.running = false;
     cancelAnimationFrame(this.raf);
     this.stopStream();
     this.root.hidden = true;
+  }
+
+  private pinchDist(): number {
+    const [a, b] = [...this.pointers.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
   }
 
   private msg(text: string): void {
@@ -92,16 +150,18 @@ export class Camera {
     }
     this.msg(this.hooks.t('camStarting'));
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: this.facing }, width: { ideal: 3840 }, height: { ideal: 2160 } },
-        audio: false,
-      });
+      const size = { width: { ideal: 3840 }, height: { ideal: 2160 } };
+      const video: MediaTrackConstraints =
+        this.useWide && this.wideId ? { deviceId: { exact: this.wideId }, ...size } : { facingMode: { ideal: this.facing }, ...size };
+      this.stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
       this.video.srcObject = this.stream;
       await this.video.play();
       this.canvas.style.transform = this.facing === 'user' ? 'scaleX(-1)' : '';
+      void this.findWide();
       this.msg('');
       this.shutter.disabled = false;
       this.running = true;
+      this.buildZoom();
       this.loop();
     } catch (e) {
       const name = (e as DOMException).name;
@@ -109,12 +169,79 @@ export class Camera {
     }
   }
 
+  /** Tìm ống kính siêu rộng (0,5×) trên máy nếu có. Chỉ biết tên thiết bị sau khi đã được cấp quyền camera. */
+  private async findWide(): Promise<void> {
+    try {
+      const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+      const wide = devs.find((d) => /ultra/i.test(d.label) && !/front|trước/i.test(d.label));
+      const id = wide?.deviceId ?? null;
+      if (id !== this.wideId) {
+        this.wideId = id;
+        this.buildZoom();
+      }
+    } catch {
+      /* không liệt kê được thì chỉ dùng zoom số */
+    }
+  }
+
+  private buildZoom(): void {
+    this.zoomEl.textContent = '';
+    const steps: { label: string; z: number; wide?: boolean }[] = [];
+    if (this.wideId && this.facing === 'environment') steps.push({ label: '0,5', z: 1, wide: true });
+    steps.push({ label: '1', z: 1 }, { label: '2', z: 2 }, { label: '3', z: 3 });
+    for (const s of steps) {
+      const b = document.createElement('button');
+      b.textContent = s.label + '×';
+      const active = (s.wide ?? false) === this.useWide && Math.abs(this.zoom - s.z) < 0.05;
+      b.className = active ? 'on' : '';
+      b.addEventListener('click', async () => {
+        const wasWide = this.useWide;
+        this.useWide = !!s.wide;
+        this.zoom = s.z;
+        if (wasWide !== this.useWide) await this.start();
+        else this.buildZoom();
+      });
+      this.zoomEl.append(b);
+    }
+  }
+
+  private setZoom(z: number): void {
+    this.zoom = Math.max(1, Math.min(MAX_ZOOM, z));
+    this.buildZoom();
+  }
+
+  private updateTools(): void {
+    this.ratioBtn.textContent = RATIOS[this.ratioIdx].label;
+    const secs = TIMERS[this.timerIdx];
+    this.timerBtn.dataset.s = secs ? `${secs}s` : '';
+    this.timerBtn.classList.toggle('on', secs > 0);
+    this.gridBtn.classList.toggle('on', !this.gridEl.hasAttribute('hidden'));
+  }
+
+  /** Vùng cắt (theo tỉ lệ 0..1 của khung hình gốc) cho tỉ lệ khung và mức zoom hiện tại. */
+  private cropRect(): { x: number; y: number; w: number; h: number; pw: number; ph: number } {
+    const vw = this.video.videoWidth;
+    const vh = this.video.videoHeight;
+    const target = RATIOS[this.ratioIdx].value ?? vw / vh;
+    let cw = vw;
+    let ch = vw / target;
+    if (ch > vh) {
+      ch = vh;
+      cw = vh * target;
+    }
+    cw /= this.zoom;
+    ch /= this.zoom;
+    return { x: (vw - cw) / 2 / vw, y: (vh - ch) / 2 / vh, w: cw / vw, h: ch / vh, pw: cw, ph: ch };
+  }
+
   private loop = (): void => {
     if (!this.running || !this.r) return;
     const v = this.video;
     if (v.readyState >= 2 && v.videoWidth > 0) {
-      this.fit(v.videoWidth / v.videoHeight);
+      const c = this.cropRect();
+      this.fit(c.pw / c.ph);
       this.r.updateVideo(v);
+      this.r.setCrop(c.x, c.y, c.w, c.h);
       this.r.draw(this.params, {});
     }
     this.raf = requestAnimationFrame(this.loop);
@@ -127,8 +254,11 @@ export class Camera {
     let w = bw;
     let h = w / ar;
     if (h > bh) { h = bh; w = h * ar; }
-    this.canvas.style.width = `${Math.floor(w)}px`;
-    this.canvas.style.height = `${Math.floor(h)}px`;
+    const view = this.canvas.parentElement as HTMLElement;
+    view.style.width = `${Math.floor(w)}px`;
+    view.style.height = `${Math.floor(h)}px`;
+    this.canvas.style.width = '100%';
+    this.canvas.style.height = '100%';
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     let pw = Math.round(w * dpr);
     let ph = Math.round(h * dpr);
@@ -137,19 +267,50 @@ export class Camera {
     this.r!.resize(Math.max(1, pw), Math.max(1, ph));
   }
 
+  private onShutter(): void {
+    if (this.counting) {
+      this.cancelCount();
+      return;
+    }
+    const secs = TIMERS[this.timerIdx];
+    if (!secs) {
+      this.capture();
+      return;
+    }
+    let left = secs;
+    this.countEl.textContent = String(left);
+    this.countEl.hidden = false;
+    this.counting = window.setInterval(() => {
+      left--;
+      if (left <= 0) {
+        this.cancelCount();
+        this.capture();
+      } else {
+        this.countEl.textContent = String(left);
+      }
+    }, 1000);
+  }
+
+  private cancelCount(): void {
+    if (this.counting) clearInterval(this.counting);
+    this.counting = 0;
+    this.countEl.hidden = true;
+  }
+
   private capture(): void {
     const v = this.video;
     if (!v.videoWidth) return;
-    const c = document.createElement('canvas');
-    c.width = v.videoWidth;
-    c.height = v.videoHeight;
-    c.getContext('2d')!.drawImage(v, 0, 0);
+    const c = this.cropRect();
+    const out = document.createElement('canvas');
+    out.width = Math.round(c.pw);
+    out.height = Math.round(c.ph);
+    out.getContext('2d')!.drawImage(v, c.x * v.videoWidth, c.y * v.videoHeight, c.pw, c.ph, 0, 0, out.width, out.height);
     this.stage.classList.add('flash');
     const params = cloneParams(this.params);
     const id = this.presetId;
     setTimeout(() => this.stage.classList.remove('flash'), 160);
     this.close();
-    this.hooks.onCapture(c, params, id);
+    this.hooks.onCapture(out, params, id);
   }
 
   private choose(id: string | null): void {

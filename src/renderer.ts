@@ -24,6 +24,7 @@ uniform float uExposure, uContrast, uHighlights, uShadows, uFade;
 uniform float uTemp, uTint, uSat, uVib, uMono;
 uniform float uSAmt, uHAmt, uBal, uVig, uGrain;
 uniform float uLutAmt, uLutN, uAspect;
+uniform vec4 uCrop;
 uniform vec3 uSCol, uHCol;
 uniform float uHsl[24];
 
@@ -108,7 +109,7 @@ float hash(vec2 p) {
 }
 
 void main() {
-  vec3 src = texture(uTex, vUv).rgb;
+  vec3 src = texture(uTex, uCrop.xy + vUv * uCrop.zw).rgb;
   if (uBypass || vUv.x < uSplit) { outColor = vec4(src, 1.0); return; }
   vec3 c = src;
 
@@ -159,7 +160,7 @@ void main() {
 const UNIFORMS = [
   'uTex', 'uLut', 'uBypass', 'uSplit', 'uExposure', 'uContrast', 'uHighlights', 'uShadows', 'uFade',
   'uTemp', 'uTint', 'uSat', 'uVib', 'uMono', 'uSAmt', 'uHAmt', 'uBal', 'uVig', 'uGrain',
-  'uLutAmt', 'uLutN', 'uAspect', 'uSCol', 'uHCol', 'uHsl',
+  'uLutAmt', 'uLutN', 'uAspect', 'uCrop', 'uSCol', 'uHCol', 'uHsl',
 ];
 
 function hexToRgb(hex: string): [number, number, number] {
@@ -230,6 +231,12 @@ export class Renderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  }
+
+  /** Vùng cắt của ảnh nguồn (0..1): dùng cho zoom số và đổi tỉ lệ khung của camera. */
+  private crop: [number, number, number, number] = [0, 0, 1, 1];
+  setCrop(x: number, y: number, w: number, h: number): void {
+    this.crop = [x, y, w, h];
   }
 
   private videoReady = false;
@@ -307,7 +314,8 @@ export class Renderer {
     gl.uniform1f(L.uGrain, p.grain);
     gl.uniform1f(L.uLutAmt, this.lutN > 0 ? (o.lutAmt ?? 0) : 0);
     gl.uniform1f(L.uLutN, this.lutN || 1);
-    gl.uniform1f(L.uAspect, this.imgW / Math.max(1, this.imgH));
+    gl.uniform1f(L.uAspect, (this.imgW * this.crop[2]) / Math.max(1, this.imgH * this.crop[3]));
+    gl.uniform4f(L.uCrop, this.crop[0], this.crop[1], this.crop[2], this.crop[3]);
     gl.uniform3fv(L.uSCol, hexToRgb(p.shadowColor));
     gl.uniform3fv(L.uHCol, hexToRgb(p.highlightColor));
     gl.uniform1fv(L.uHsl, new Float32Array(p.hsl));

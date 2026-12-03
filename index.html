@@ -25,6 +25,7 @@
             <div id="addMenu" class="menu" hidden>
               <button id="btnOpen" data-i18n="chooseBtn">Chọn ảnh</button>
               <button id="btnCamera" data-i18n="camera">Chụp ảnh</button>
+              <button id="btnCollage" data-i18n="collage">Ghép ảnh</button>
               <button id="btnGuide" data-i18n="guideMenu">Hướng dẫn</button>
             </div>
           </div>
@@ -89,13 +90,26 @@
           <button id="camClose" class="link icon" data-i18n-title="camClose" title="Đóng">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
-          <span class="cam-title" data-i18n="camera">Chụp ảnh</span>
+          <div class="cam-tools">
+            <button id="camGridBtn" class="link icon" data-i18n-title="camGrid" title="Lưới">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16" /></svg>
+            </button>
+            <button id="camRatio" class="link" data-i18n-title="camRatio" title="Tỉ lệ khung">Auto</button>
+            <button id="camTimer" class="link icon" data-i18n-title="camTimer" title="Hẹn giờ">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7" /><path d="M12 9.5V13l2.2 1.4M10 3.5h4" /></svg>
+            </button>
+          </div>
           <button id="camFlip" class="link icon" data-i18n-title="camFlip" title="Đổi camera">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 0 1 13-5.1M19.5 12a7.5 7.5 0 0 1-13 5.1" /><path d="M17.5 3.5v4h-4M6.5 20.5v-4h4" /></svg>
           </button>
         </div>
         <div class="cam-stage" id="camStage">
-          <canvas id="camView"></canvas>
+          <div class="cam-view">
+            <canvas id="camView"></canvas>
+            <svg id="camGrid" viewBox="0 0 3 3" preserveAspectRatio="none" aria-hidden="true" hidden><path d="M1 0v3M2 0v3M0 1h3M0 2h3" vector-effect="non-scaling-stroke" /></svg>
+          </div>
+          <div class="cam-zoom" id="camZoom"></div>
+          <div class="cam-count" id="camCount" hidden></div>
           <p class="cam-msg" id="camMsg" hidden></p>
         </div>
         <div class="cam-bottom">
@@ -106,6 +120,8 @@
         </div>
         <video id="camVideo" class="cam-video" playsinline muted autoplay></video>
       </div>
+
+      <div id="collage" hidden></div>
 
       <div id="guide" role="dialog" aria-modal="true" hidden></div>
 

@@ -5,7 +5,6 @@ import {
   cloneParams, mixParams, sanitizeParams,
 } from './params';
 import { PRESETS, presetToParams } from './presets';
-import { parseCube } from './lut';
 import { extractPalette } from './palette';
 import { getLang, setLang, t } from './i18n';
 import { Camera } from './camera';
@@ -76,8 +75,6 @@ const panel = $('panel');
 const tabsEl = $('tabs');
 const bodyEl = $('tabbody');
 const fileIn = $<HTMLInputElement>('file');
-const lutIn = $<HTMLInputElement>('lutFile');
-const presetIn = $<HTMLInputElement>('presetFile');
 const btnSave = $<HTMLButtonElement>('btnSave');
 const btnPick = $('btnPick');
 
@@ -829,11 +826,10 @@ function tabPresets(): void {
   }
 
   const acts = h('div', 'actions');
-  const adv = h('div', 'actions');
-  const add = (label: string, fn: () => void, to: HTMLElement = acts) => {
+  const add = (label: string, fn: () => void) => {
     const b = h('button', 'btn small', label);
     b.addEventListener('click', fn);
-    to.append(b);
+    acts.append(b);
   };
   add(t('fromPhoto'), () => $<HTMLInputElement>('refImg').click());
   add(t('savePreset'), () => {
@@ -845,20 +841,7 @@ function tabPresets(): void {
     toast(t('presetSaved'));
     showTab('presets');
   });
-  add(t('importLut'), () => lutIn.click(), adv);
-  if (state.hasLut) {
-    add(t('lutRemove'), () => {
-      renderer.setLut(null);
-      state.hasLut = false;
-      schedule();
-      showTab('presets');
-    }, adv);
-  }
-  if (state.userPresets.length) add(t('exportPresets'), exportPresets, adv);
-  add(t('importPresets'), () => presetIn.click(), adv);
-  const more = h('details', 'more');
-  more.append(h('summary', '', t('advanced')), adv);
-  bodyEl.append(acts, more);
+  bodyEl.append(acts);
 }
 
 // ---------- Xuất / nhập ----------
@@ -989,44 +972,6 @@ async function saveImage(): Promise<void> {
   }
 }
 
-async function exportPresets(): Promise<void> {
-  const data = JSON.stringify(state.userPresets.map(({ name, p }) => ({ name, p })), null, 2);
-  await shareOrDownload(new Blob([data], { type: 'application/json' }), 'preset-love-presets.json', 'application/json');
-}
-
-async function importPresets(file: File): Promise<void> {
-  try {
-    const raw = JSON.parse(await file.text());
-    if (!Array.isArray(raw)) throw new Error('bad');
-    let n = 0;
-    for (const x of raw.slice(0, 100)) {
-      if (!x || typeof x.name !== 'string') continue;
-      state.userPresets.push({ id: 'u' + Date.now() + '-' + n, name: x.name.slice(0, 40), p: sanitizeParams(x.p) });
-      n++;
-    }
-    if (!n) throw new Error('empty');
-    saveUserPresets();
-    state.cat = 'mine';
-    toast(t('importedPresets'));
-    showTab('presets');
-  } catch {
-    toast(t('importBad'));
-  }
-}
-
-async function importLut(file: File): Promise<void> {
-  try {
-    renderer.setLut(parseCube(await file.text()));
-    state.hasLut = true;
-    state.lutAmt = 1;
-    toast(t('lutLoaded'));
-    schedule();
-    showTab('presets');
-  } catch {
-    toast(t('lutBad'));
-  }
-}
-
 // ---------- Sự kiện ----------
 // Menu nút + và ảnh gần đây
 const addMenu = $('addMenu');
@@ -1135,16 +1080,6 @@ $<HTMLInputElement>('refImg').addEventListener('change', async (e) => {
   } finally {
     URL.revokeObjectURL(url);
   }
-});
-lutIn.addEventListener('change', () => {
-  const f = lutIn.files?.[0];
-  if (f) void importLut(f);
-  lutIn.value = '';
-});
-presetIn.addEventListener('change', () => {
-  const f = presetIn.files?.[0];
-  if (f) void importPresets(f);
-  presetIn.value = '';
 });
 
 $('btnReset').addEventListener('click', () => {

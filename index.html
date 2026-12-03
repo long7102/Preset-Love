@@ -24,6 +24,9 @@
         <div class="top-actions">
           <button id="btnLang" class="link" aria-label="Language">VI</button>
           <button id="btnOpen" class="link" data-i18n="open">Mở ảnh</button>
+          <button id="btnCamera" class="link icon" data-i18n-title="camera" title="Chụp ảnh">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.2-2h6.6l1.2 2h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z" /><circle cx="12" cy="13" r="3.4" /></svg>
+          </button>
           <button id="btnSave" class="btn primary" data-i18n="save" disabled>Lưu</button>
         </div>
       </header>
@@ -34,6 +37,7 @@
           <p data-i18n="chooseHint"></p>
           <div class="empty-actions">
             <button id="btnChoose" class="btn primary big" data-i18n="chooseBtn">Chọn ảnh</button>
+            <button id="btnShoot" class="btn big" data-i18n="camera">Chụp ảnh</button>
             <button id="btnSample" class="btn big" data-i18n="sample">Dùng ảnh mẫu</button>
           </div>
         </div>
@@ -69,6 +73,30 @@
         <div class="tabbody" id="tabbody"></div>
         <nav class="tabs" id="tabs"></nav>
       </section>
+
+      <div id="cam" hidden>
+        <div class="cam-top">
+          <button id="camClose" class="link icon" data-i18n-title="camClose" title="Đóng">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+          <span class="cam-title" data-i18n="camera">Chụp ảnh</span>
+          <button id="camFlip" class="link icon" data-i18n-title="camFlip" title="Đổi camera">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 0 1 13-5.1M19.5 12a7.5 7.5 0 0 1-13 5.1" /><path d="M17.5 3.5v4h-4M6.5 20.5v-4h4" /></svg>
+          </button>
+        </div>
+        <div class="cam-stage" id="camStage">
+          <canvas id="camView"></canvas>
+          <p class="cam-msg" id="camMsg" hidden></p>
+        </div>
+        <div class="cam-bottom">
+          <div class="cats" id="camCats"></div>
+          <div class="cam-presets" id="camPresets"></div>
+          <div class="cam-shutter">
+            <button id="camShutter" data-i18n-title="camShutter" title="Chụp" disabled><i></i></button>
+          </div>
+        </div>
+        <video id="camVideo" class="cam-video" playsinline muted autoplay></video>
+      </div>
 
       <input type="file" id="file" accept="image/*" hidden />
       <input type="file" id="lutFile" accept=".cube,text/plain" hidden />

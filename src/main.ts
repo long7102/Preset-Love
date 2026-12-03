@@ -8,6 +8,7 @@ import { PRESETS, presetToParams } from './presets';
 import { parseCube } from './lut';
 import { extractPalette } from './palette';
 import { getLang, setLang, t } from './i18n';
+import { Camera } from './camera';
 
 // ---------- Trạng thái ----------
 interface UserPreset { id: string; name: string; p: Params }
@@ -393,6 +394,7 @@ function tabAdjust(): void {
         set: (v) => { state.params[c.key] = v; },
         onInput: () => refresh(c),
       }),
+      h('p', 'hint', t('hint.' + c.key)),
     );
   };
   for (const c of ctls) {
@@ -417,7 +419,7 @@ function tabHsl(): void {
     b.addEventListener('click', () => { state.band = i; showTab('hsl'); });
     bands.append(b);
   });
-  bodyEl.append(bands, h('div', 'bandname', t('band.' + state.band)));
+  bodyEl.append(h('p', 'hint', t('hslHint')), bands, h('div', 'bandname', t('band.' + state.band)));
   const i = state.band;
   const make = (label: string, offset: number) =>
     slider({
@@ -429,6 +431,7 @@ function tabHsl(): void {
 }
 
 function tabTone(): void {
+  bodyEl.append(h('p', 'hint', t('toneHint')));
   const mk = (key: 'shadowColor' | 'highlightColor', amt: NumKey) => {
     const head = h('div', 'colorhead');
     head.append(h('span', '', t(key)), colorInput(state.params[key], (hex) => { state.params[key] = hex; schedule(); }));
@@ -449,6 +452,7 @@ function tabTone(): void {
     }),
   );
   bodyEl.append(h('div', 'subtitle', t('fxTitle')), ...ctlSliders(FX));
+  for (const c of FX) bodyEl.append(h('p', 'hint', t('p.' + c.key) + ': ' + t('hint.' + c.key)));
 }
 
 function tabPalette(): void {
@@ -563,10 +567,11 @@ function tabPresets(): void {
   }
 
   const acts = h('div', 'actions');
-  const add = (label: string, fn: () => void) => {
+  const adv = h('div', 'actions');
+  const add = (label: string, fn: () => void, to: HTMLElement = acts) => {
     const b = h('button', 'btn small', label);
     b.addEventListener('click', fn);
-    acts.append(b);
+    to.append(b);
   };
   add(t('savePreset'), () => {
     const name = (prompt(t('namePrompt'), '') ?? '').trim().slice(0, 40);
@@ -577,18 +582,20 @@ function tabPresets(): void {
     toast(t('presetSaved'));
     showTab('presets');
   });
-  add(t('importLut'), () => lutIn.click());
+  add(t('importLut'), () => lutIn.click(), adv);
   if (state.hasLut) {
     add(t('lutRemove'), () => {
       renderer.setLut(null);
       state.hasLut = false;
       schedule();
       showTab('presets');
-    });
+    }, adv);
   }
-  if (state.userPresets.length) add(t('exportPresets'), exportPresets);
-  add(t('importPresets'), () => presetIn.click());
-  bodyEl.append(acts);
+  if (state.userPresets.length) add(t('exportPresets'), exportPresets, adv);
+  add(t('importPresets'), () => presetIn.click(), adv);
+  const more = h('details', 'more');
+  more.append(h('summary', '', t('advanced')), adv);
+  bodyEl.append(acts, more);
 }
 
 // ---------- Xuất / nhập ----------
@@ -748,6 +755,23 @@ view.addEventListener('click', (e) => {
   toast(state.picked.toUpperCase());
   showTab('palette');
 });
+
+// Camera trực tiếp: chụp xong chuyển thẳng vào phần chỉnh ảnh với bộ lọc đã chọn
+const camera = new Camera({
+  presets: () => allPresets(),
+  t,
+  toast,
+  onCapture: (frameCanvas, params, presetId) => {
+    setSource(fitToCanvas(frameCanvas, frameCanvas.width, frameCanvas.height));
+    state.params = params;
+    state.activePreset = presetId;
+    state.intensity = 1;
+    schedule();
+    showTab('presets');
+  },
+});
+$('btnCamera').addEventListener('click', () => void camera.open());
+$('btnShoot').addEventListener('click', () => void camera.open());
 
 // Ngôn ngữ
 function applyLang(): void {

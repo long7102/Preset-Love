@@ -4,6 +4,8 @@ export type Lang = 'vi' | 'en';
 // Nguyên tắc: dùng từ người dùng bình thường hiểu được, tránh thuật ngữ nhiếp ảnh (HSL, tông, cường độ...).
 const dict: Record<string, [string, string]> = {
   recent: ['Ảnh gần đây', 'Recent photos'],
+  clearRecent: ['Xoá lịch sử ảnh', 'Clear recent photos'],
+  clearedRecent: ['Đã xoá lịch sử ảnh', 'Recent photos cleared'],
   noRecent: ['Chưa có ảnh nào. Chọn hoặc chụp một tấm để bắt đầu.', 'Nothing yet. Choose or take a photo to start.'],
   add: ['Thêm ảnh', 'Add photo'],
   save: ['Lưu', 'Save'],

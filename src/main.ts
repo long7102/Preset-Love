@@ -10,7 +10,7 @@ import { extractPalette } from './palette';
 import { getLang, setLang, t } from './i18n';
 import { Camera } from './camera';
 import { canisterSvg } from './film';
-import { addRecent, listRecent } from './history';
+import { addRecent, clearRecent, listRecent } from './history';
 
 // ---------- Trạng thái ----------
 interface UserPreset { id: string; name: string; p: Params }
@@ -696,7 +696,13 @@ $('btnRecent').addEventListener('click', async (e) => {
       });
       grid.append(b);
     }
-    recentMenu.append(grid);
+    const clear = h('button', 'clear-recent', t('clearRecent'));
+    clear.addEventListener('click', async () => {
+      await clearRecent();
+      closeMenus();
+      toast(t('clearedRecent'));
+    });
+    recentMenu.append(grid, clear);
   }
   recentMenu.hidden = false;
 });
@@ -796,6 +802,7 @@ const camera = new Camera({
     showTab('presets');
   },
 });
+document.addEventListener('visibilitychange', () => { if (document.hidden && camera.isOpen) camera.close(); });
 $('btnCamera').addEventListener('click', () => void camera.open());
 $('btnShoot').addEventListener('click', () => void camera.open());
 

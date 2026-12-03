@@ -66,3 +66,15 @@ export async function listRecent(): Promise<Recent[]> {
     return [];
   }
 }
+
+export async function clearRecent(): Promise<void> {
+  try {
+    const db = await open();
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).clear();
+    await new Promise<void>((resolve) => { tx.oncomplete = () => resolve(); tx.onerror = () => resolve(); });
+    db.close();
+  } catch {
+    /* ignore */
+  }
+}

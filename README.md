@@ -38,3 +38,11 @@ npm run dev
 
 ## Kế hoạch tiếp theo
 - Camera trực tiếp có bộ lọc (`getUserMedia` + cùng shader)
+
+## Quyền riêng tư
+
+- Ảnh được xử lý hoàn toàn trên máy. App không gửi dữ liệu đi đâu cả (không có máy chủ, không thống kê, không quảng cáo).
+- App chỉ đọc đúng tấm ảnh bạn chọn, không truy cập cả thư viện ảnh. Camera chỉ bật khi bạn bấm "Chụp ảnh", và tắt khi đóng hoặc khi thoát khỏi app.
+- Trên máy chỉ lưu: ngôn ngữ, các bộ lọc bạn tự lưu, và 12 ảnh gần đây (bản thu nhỏ). Có nút "Xoá lịch sử ảnh" trong mục ảnh gần đây.
+- Bản chạy thật có chính sách bảo mật nội dung (CSP) chỉ cho phép tải tài nguyên của chính app, chặn mọi kết nối ra ngoài.
+- Tên các bộ lọc phim/máy ảnh chỉ mang tính gợi ý phong cách, không liên kết hay được xác nhận bởi các hãng.

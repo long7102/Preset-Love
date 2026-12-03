@@ -435,3 +435,6 @@ input.color::-moz-color-swatch { border: 0; border-radius: 8px; }
 .film .can svg { display: block; filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.7)); } /* taste-skill-ignore */
 .film.active .can { outline: 2px solid var(--amber); outline-offset: 1px; }
 .film .fname { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.clear-recent { margin-top: 8px; width: 100%; padding: 10px; font-size: 13px; color: var(--muted); text-align: center; }
+.clear-recent:hover { color: var(--ink); }

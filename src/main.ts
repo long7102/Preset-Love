@@ -35,7 +35,7 @@ const state = {
   loaded: false,
   tab: 'presets',
   param: 'exposure' as NumKey,
-  cat: 'all',
+  cat: 'film',
   band: 0,
   picked: '#ff7aa8',
   palette: [] as string[],
@@ -749,62 +749,99 @@ function thumbBody(cv: HTMLCanvasElement, name: string, i: number): HTMLElement[
   return [frame, tag];
 }
 
+const CATS = ['film', 'camera', 'aesthetic', 'bw', 'mine'];
+
+/** Một dải bộ lọc liền mạch, chia theo nhóm: vuốt ngang để đi qua từng nhóm, thanh chip phía trên sáng theo nhóm đang xem. */
 function fillThumbs(): void {
   if (!thumbsEl) return;
-  thumbsEl.textContent = '';
-  const cans = state.cat === 'film';
-  thumbsEl.classList.toggle('films', cans);
-  const none = h('button', 'thumb' + (state.activePreset === null ? ' active' : ''));
-  none.dataset.id = '';
-  const nc = h('canvas');
-  nc.width = nc.height = 160;
-  none.append(...thumbBody(nc, t('none'), 4));
-  paintThumb(nc, DEFAULTS, '');
-  none.addEventListener('click', () => applyPreset(null));
-  if (cans) {
-    const c0 = canister('', t('none'), state.activePreset === null);
-    c0.addEventListener('click', () => applyPreset(null));
-    thumbsEl.append(c0);
-  } else if (state.cat === 'all') thumbsEl.append(none);
+  const strip = thumbsEl;
+  strip.textContent = '';
+  const mark = (el: HTMLElement, cat: string) => { el.dataset.cat = cat; return el; };
 
-  const list = allPresets().filter((x) => state.cat === 'all' || x.cat === state.cat);
-  if (state.cat === 'mine' && list.length === 0) thumbsEl.append(h('p', 'hint', t('noMine')));
-  for (const [idx, pr] of list.entries()) {
-    if (cans) {
-      const c = canister(pr.id, pr.name, pr.id === state.activePreset);
-      c.addEventListener('click', () => applyPreset(pr.id));
-      thumbsEl.append(c);
+  const c0 = canister('', t('none'), state.activePreset === null);
+  c0.addEventListener('click', () => applyPreset(null));
+  strip.append(mark(c0, 'film'));
+
+  const all = allPresets();
+  for (const cat of CATS) {
+    const list = all.filter((x) => x.cat === cat);
+    if (cat === 'mine' && list.length === 0) {
+      strip.append(mark(h('p', 'hint noMine', t('noMine')), 'mine'));
       continue;
     }
-    const b = h('button', 'thumb' + (pr.id === state.activePreset ? ' active' : ''));
-    b.dataset.id = pr.id;
-    const cv = h('canvas');
-    cv.width = cv.height = 160;
-    b.append(...thumbBody(cv, pr.name, idx));
-    paintThumb(cv, pr.p, pr.id);
-    b.addEventListener('click', () => applyPreset(pr.id));
-    if (pr.mine) {
-      const del = h('span', 'del', '×');
-      del.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        if (!confirm(t('deletePreset'))) return;
-        state.userPresets = state.userPresets.filter((u) => u.id !== pr.id);
-        if (state.activePreset === pr.id) state.activePreset = null;
-        saveUserPresets();
-        fillThumbs();
-      });
-      b.append(del);
+    for (const [idx, pr] of list.entries()) {
+      if (cat === 'film') {
+        const c = canister(pr.id, pr.name, pr.id === state.activePreset);
+        c.addEventListener('click', () => applyPreset(pr.id));
+        strip.append(mark(c, cat));
+        continue;
+      }
+      const b = h('button', 'thumb' + (pr.id === state.activePreset ? ' active' : ''));
+      b.dataset.id = pr.id;
+      const cv = h('canvas');
+      cv.width = cv.height = 160;
+      b.append(...thumbBody(cv, pr.name, idx));
+      paintThumb(cv, pr.p, pr.id);
+      b.addEventListener('click', () => applyPreset(pr.id));
+      if (pr.mine) {
+        const del = h('span', 'del', '×');
+        del.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          if (!confirm(t('deletePreset'))) return;
+          state.userPresets = state.userPresets.filter((u) => u.id !== pr.id);
+          if (state.activePreset === pr.id) state.activePreset = null;
+          saveUserPresets();
+          fillThumbs();
+        });
+        b.append(del);
+      }
+      strip.append(mark(b, cat));
     }
-    thumbsEl.append(b);
   }
-  thumbsEl.querySelector('.active')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+
+  const left = (el: HTMLElement) => el.getBoundingClientRect().left - strip.getBoundingClientRect().left + strip.scrollLeft;
+  // Cuộn tới bộ lọc đang chọn, hoặc tới đầu nhóm hiện tại
+  const target = strip.querySelector<HTMLElement>('.active') ?? strip.querySelector<HTMLElement>(`[data-cat="${state.cat}"]`);
+  if (target) strip.scrollLeft = Math.max(0, left(target) - 16);
+
+  const chipsEl = bodyEl.querySelector<HTMLElement>('.cats');
+  const light = (cat: string) => {
+    chipsEl?.querySelectorAll<HTMLElement>('.chip').forEach((c) => {
+      const on = c.dataset.cat === cat;
+      c.classList.toggle('active', on);
+      if (on && state.cat !== cat) c.scrollIntoView({ inline: 'center', block: 'nearest' });
+    });
+    state.cat = cat;
+  };
+  let ticking = false;
+  strip.onscroll = () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      ticking = false;
+      const x = strip.scrollLeft + 40;
+      const first = [...strip.children].find((el) => el instanceof HTMLElement && left(el) + el.offsetWidth > x) as HTMLElement | undefined;
+      const cat = first?.dataset.cat;
+      if (cat && cat !== state.cat) light(cat);
+    });
+  };
+  stripJump = (cat: string) => {
+    const el = strip.querySelector<HTMLElement>(`[data-cat="${cat}"]`);
+    if (el) strip.scrollTo({ left: Math.max(0, left(el) - 16), behavior: 'smooth' });
+  };
 }
+let stripJump: (cat: string) => void = () => undefined;
 
 function tabPresets(): void {
   const cats = h('div', 'cats');
-  for (const c of ['all', 'film', 'camera', 'aesthetic', 'bw', 'mine']) {
+  for (const c of CATS) {
     const b = h('button', 'chip' + (state.cat === c ? ' active' : ''), t('cat.' + c));
-    b.addEventListener('click', () => { state.cat = c; showTab('presets'); });
+    b.dataset.cat = c;
+    b.addEventListener('click', () => {
+      state.cat = c;
+      cats.querySelectorAll('.chip').forEach((x) => x.classList.toggle('active', x === b));
+      stripJump(c);
+    });
     cats.append(b);
   }
   thumbsEl = h('div', 'thumbs');

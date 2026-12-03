@@ -83,6 +83,24 @@ export class Camera {
   private running = false;
   private pointers = new Map<number, { x: number; y: number }>();
   private pinch = { dist: 0, zoom: 1 };
+  private swipe: { x: number; y: number; t: number; ok: boolean } | null = null;
+  private flashTimer = 0;
+
+  /** Vuốt ngang trên màn hình camera để đổi bộ lọc (trái = kế tiếp, phải = trước đó). */
+  private stepFilter(dir: number): void {
+    if (this.boothRun) return;
+    const chips = [...this.listEl.querySelectorAll<HTMLElement>('.chip')];
+    if (chips.length < 2) return;
+    const cur = chips.findIndex((c) => c.classList.contains('active'));
+    const next = (Math.max(cur, 0) + dir + chips.length) % chips.length;
+    this.choose(chips[next].dataset.id || null);
+    chips[next].scrollIntoView({ inline: 'center', block: 'nearest' });
+    const el = $<HTMLElement>('camFlash');
+    el.textContent = chips[next].textContent;
+    el.hidden = false;
+    clearTimeout(this.flashTimer);
+    this.flashTimer = window.setTimeout(() => { el.hidden = true; }, 900);
+  }
 
   constructor(private hooks: CameraHooks) {
     $('camClose').addEventListener('click', () => this.close());
@@ -122,6 +140,8 @@ export class Camera {
     // Chụm hai ngón để zoom
     this.stage.addEventListener('pointerdown', (e) => {
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.pointers.size === 1) this.swipe = { x: e.clientX, y: e.clientY, t: performance.now(), ok: true };
+      else if (this.swipe) this.swipe.ok = false;
       if (this.pointers.size === 2) this.pinch = { dist: this.pinchDist(), zoom: this.zoom };
     });
     this.stage.addEventListener('pointermove', (e) => {
@@ -129,7 +149,16 @@ export class Camera {
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (this.pointers.size === 2 && this.pinch.dist > 0) this.setZoom(this.pinch.zoom * (this.pinchDist() / this.pinch.dist));
     });
-    const up = (e: PointerEvent) => this.pointers.delete(e.pointerId);
+    const up = (e: PointerEvent) => {
+      const sw = this.swipe;
+      const wasOnly = this.pointers.size === 1 && this.pointers.has(e.pointerId);
+      this.pointers.delete(e.pointerId);
+      if (!sw || !sw.ok || !wasOnly || e.type !== 'pointerup') return;
+      this.swipe = null;
+      const dx = e.clientX - sw.x;
+      const dy = e.clientY - sw.y;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.6) this.stepFilter(dx < 0 ? 1 : -1);
+    };
     this.stage.addEventListener('pointerup', up);
     this.stage.addEventListener('pointercancel', up);
     this.video.muted = true;

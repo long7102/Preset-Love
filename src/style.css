@@ -442,7 +442,9 @@ input.color::-moz-color-swatch { border: 0; border-radius: 8px; }
 .menu.recent .hint { margin: 4px; }
 
 /* Nhóm Phim: ống phim */
-.thumbs.films { gap: 8px; align-items: flex-end; }
+.thumbs { align-items: flex-end; scroll-snap-type: x proximity; }
+.thumbs > * { scroll-snap-align: start; }
+.thumbs .noMine { flex: none; align-self: center; width: 150px; margin: 0 0 0 8px; }
 .film { flex: none; width: 100px; text-align: center; color: var(--muted); font-size: 11px; line-height: 1.25; }
 .film.active { color: var(--ink); }
 .film .can { display: block; width: 96px; margin: 0 auto 4px; padding: 0; border-radius: 12px; }
@@ -569,3 +571,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .text-in::placeholder { color: var(--muted); }
 .date-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; color: var(--muted); font-size: 14px; }
 .date-row input { padding: 10px 12px; background: var(--raise); border: 0; border-radius: var(--radius); color: var(--ink); font: inherit; font-size: 16px; color-scheme: dark; }
+
+.cam-flash { position: absolute; left: 50%; top: 14%; transform: translateX(-50%); padding: 6px 16px; border-radius: 999px; background: rgba(0,0,0,0.55); color: #fff; font-size: 15px; font-weight: 600; pointer-events: none; white-space: nowrap; }
+.cam-flash[hidden] { display: none; }
+.thumbs::after { content: ""; flex: none; width: 55vw; }

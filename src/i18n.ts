@@ -19,6 +19,7 @@ const dict: Record<string, [string, string]> = {
   saveAll: ['Lưu tất cả', 'Save all'],
   gapLabel: ['Độ dày viền', 'Border width'],
   modePhoto: ['Ảnh', 'Photo'],
+  modeBooth: ['Photobooth', 'Photobooth'],
   modeVideo: ['Video', 'Video'],
   videoSaved: ['Đã quay xong', 'Video recorded'],
   videoFail: ['Máy này chưa hỗ trợ quay video trong app', 'This device cannot record video in the app'],

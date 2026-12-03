@@ -17,7 +17,7 @@ export interface CameraHooks {
   t: (key: string) => string;
   toast: (msg: string) => void;
   /** Ảnh gốc (chưa lọc) vừa chụp, cùng bộ lọc đang chọn. */
-  onCapture: (frame: HTMLCanvasElement, params: Params, presetId: string | null) => void;
+  onCapture: (frame: HTMLCanvasElement, params: Params, presetId: string | null, stamp?: boolean) => void;
   /** Video vừa quay xong (đã áp bộ lọc). */
   onVideo: (blob: Blob, type: string) => void;
 }
@@ -52,6 +52,10 @@ export class Camera {
   private photoBtn = $<HTMLElement>('camModePhoto');
   private videoBtn = $<HTMLElement>('camModeVideo');
   private videoMode = false;
+  private boothBtn = $<HTMLElement>('camModeBooth');
+  private booth = false;
+  private boothId = 0;
+  private boothRun = 0; // số phiên chụp đang chạy; đổi số này để huỷ phiên cũ
   private rec: MediaRecorder | null = null;
   private recChunks: Blob[] = [];
   private recTimer = 0;
@@ -75,15 +79,18 @@ export class Camera {
 
   constructor(private hooks: CameraHooks) {
     $('camClose').addEventListener('click', () => this.close());
-    const setMode = (video: boolean) => {
-      if (this.rec) return;
-      this.videoMode = video;
-      this.photoBtn.classList.toggle('on', !video);
-      this.videoBtn.classList.toggle('on', video);
-      this.shutter.dataset.mode = video ? 'video' : 'photo';
+    const setMode = (mode: 'photo' | 'booth' | 'video') => {
+      if (this.rec || this.boothRun) return;
+      this.videoMode = mode === 'video';
+      this.booth = mode === 'booth';
+      this.photoBtn.classList.toggle('on', mode === 'photo');
+      this.boothBtn.classList.toggle('on', mode === 'booth');
+      this.videoBtn.classList.toggle('on', mode === 'video');
+      this.shutter.dataset.mode = mode;
     };
-    this.photoBtn.addEventListener('click', () => setMode(false));
-    this.videoBtn.addEventListener('click', () => setMode(true));
+    this.photoBtn.addEventListener('click', () => setMode('photo'));
+    this.boothBtn.addEventListener('click', () => setMode('booth'));
+    this.videoBtn.addEventListener('click', () => setMode('video'));
     $('camFlip').addEventListener('click', () => {
       this.stopRec(false);
       this.facing = this.facing === 'environment' ? 'user' : 'environment';
@@ -141,6 +148,7 @@ export class Camera {
   }
 
   close(): void {
+    this.cancelBooth();
     this.stopRec(true);
     this.cancelCount();
     this.running = false;
@@ -305,6 +313,14 @@ export class Camera {
       this.stopRec(false);
       return;
     }
+    if (this.boothRun) {
+      this.cancelBooth();
+      return;
+    }
+    if (this.booth) {
+      void this.startBooth();
+      return;
+    }
     if (this.videoMode) {
       void this.startRec();
       return;
@@ -393,20 +409,94 @@ export class Camera {
     this.countEl.hidden = true;
   }
 
-  private capture(): void {
+  /** Cắt khung hình hiện tại của camera theo tỉ lệ và mức zoom đang chọn. */
+  private grab(): HTMLCanvasElement | null {
     const v = this.video;
-    if (!v.videoWidth) return;
+    if (!v.videoWidth) return null;
     const c = this.cropRect();
     const out = document.createElement('canvas');
     out.width = Math.round(c.pw);
     out.height = Math.round(c.ph);
     out.getContext('2d')!.drawImage(v, c.x * v.videoWidth, c.y * v.videoHeight, c.pw, c.ph, 0, 0, out.width, out.height);
     this.stage.classList.add('flash');
+    setTimeout(() => this.stage.classList.remove('flash'), 160);
+    return out;
+  }
+
+  private capture(): void {
+    const out = this.grab();
+    if (!out) return;
     const params = cloneParams(this.params);
     const id = this.presetId;
-    setTimeout(() => this.stage.classList.remove('flash'), 160);
     this.close();
     this.hooks.onCapture(out, params, id);
+  }
+
+  /** Photobooth: chụp liên tiếp 4 tấm (đếm ngược 3 giây mỗi tấm) rồi ghép thành một dải ảnh dọc. */
+  private async startBooth(): Promise<void> {
+    const run = ++this.boothId;
+    this.boothRun = run;
+    const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+    const SHOTS = 4;
+    const frames: HTMLCanvasElement[] = [];
+    this.shutter.dataset.rec = '1';
+    this.recEl.hidden = false;
+    for (let i = 0; i < SHOTS; i++) {
+      this.recEl.textContent = `${i + 1}/${SHOTS}`;
+      for (let s = 3; s > 0; s--) {
+        if (run !== this.boothId) return;
+        this.countEl.textContent = String(s);
+        this.countEl.hidden = false;
+        await wait(1000);
+      }
+      if (run !== this.boothId) return;
+      this.countEl.hidden = true;
+      const f = this.grab();
+      if (f) frames.push(f);
+      await wait(500);
+    }
+    if (run !== this.boothId) return;
+    const params = cloneParams(this.params);
+    const id = this.presetId;
+    const strip = await this.composeStrip(frames);
+    if (run !== this.boothId || !strip) return;
+    this.close();
+    this.hooks.onCapture(strip, params, id, false);
+  }
+
+  private cancelBooth(): void {
+    if (!this.boothRun) return;
+    this.boothId++; // phiên đang chạy sẽ tự dừng
+    this.boothRun = 0;
+    this.countEl.hidden = true;
+    this.recEl.hidden = true;
+    delete this.shutter.dataset.rec;
+  }
+
+  private async composeStrip(frames: HTMLCanvasElement[]): Promise<HTMLCanvasElement | null> {
+    if (!frames.length) return null;
+    await document.fonts.load('500 40px "Archivo Variable"');
+    const k = Math.min(900 / frames[0].width, 700 / frames[0].height, 1);
+    const cw = Math.round(frames[0].width * k);
+    const ch = Math.round(frames[0].height * k);
+    const m = 48;
+    const gap = 32;
+    const foot = 170;
+    const out = document.createElement('canvas');
+    out.width = cw + m * 2;
+    out.height = m + frames.length * ch + (frames.length - 1) * gap + foot;
+    const ctx = out.getContext('2d')!;
+    ctx.fillStyle = '#f3efe4';
+    ctx.fillRect(0, 0, out.width, out.height);
+    frames.forEach((f, i) => ctx.drawImage(f, m, m + i * (ch + gap), cw, ch));
+    ctx.fillStyle = '#2b2722';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '500 44px "Archivo Variable", system-ui, sans-serif';
+    const d = new Date();
+    const date = `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
+    ctx.fillText(`Preset Love  ${date}`, out.width / 2, out.height - foot / 2);
+    return out;
   }
 
   private choose(id: string | null): void {

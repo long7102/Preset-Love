@@ -1226,9 +1226,9 @@ const camera = new Camera({
     if (r === 'shared') toast(t('saved'));
     else if (r === 'downloaded') toast(t('downloaded'));
   },
-  onCapture: (frameCanvas, params, presetId) => {
+  onCapture: (frameCanvas, params, presetId, stamp = true) => {
     setSource(fitToCanvas(frameCanvas, frameCanvas.width, frameCanvas.height));
-    state.shot = true;
+    state.shot = stamp;
     state.params = params;
     state.activePreset = presetId;
     state.intensity = 1;

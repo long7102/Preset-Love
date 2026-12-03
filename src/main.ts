@@ -10,6 +10,7 @@ import { extractPalette } from './palette';
 import { getLang, setLang, t } from './i18n';
 import { Camera } from './camera';
 import { canisterSvg } from './film';
+import { guideSeen, showGuide } from './guide';
 import { addRecent, clearRecent, listRecent } from './history';
 
 // ---------- Trạng thái ----------
@@ -300,6 +301,28 @@ function slider(opts: {
   });
   lab.append(out);
   // Thước kẻ: vạch chia nằm sau thanh trượt, con trượt là vạch vàng
+  // Chạm hoặc kéo ở bất kỳ chỗ nào trên thước là giá trị chạy theo ngón tay (không cần bắt trúng con trượt nhỏ)
+  let grab = false;
+  const fromX = (clientX: number) => {
+    const r = input.getBoundingClientRect();
+    const f = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
+    input.value = String(Math.round(Number(input.min) + f * (Number(input.max) - Number(input.min))));
+    input.dispatchEvent(new Event('input'));
+  };
+  input.addEventListener('pointerdown', (e) => {
+    const r = input.getBoundingClientRect();
+    const span = Number(input.max) - Number(input.min);
+    const thumbX = r.left + ((Number(input.value) - Number(input.min)) / span) * r.width;
+    if (Math.abs(e.clientX - thumbX) > 24) {
+      grab = true;
+      input.setPointerCapture(e.pointerId);
+      fromX(e.clientX);
+    }
+  });
+  input.addEventListener('pointermove', (e) => { if (grab) fromX(e.clientX); });
+  const release = () => { grab = false; };
+  input.addEventListener('pointerup', release);
+  input.addEventListener('pointercancel', release);
   const ruler = h('div', 'ruler' + (opts.min < 0 ? ' bi' : ''));
   ruler.append(input);
   row.append(lab, ruler);
@@ -843,6 +866,7 @@ const camera = new Camera({
   },
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden && camera.isOpen) camera.close(); });
+$('btnGuide').addEventListener('click', () => showGuide(t));
 $('btnCamera').addEventListener('click', () => void camera.open());
 $('btnShoot').addEventListener('click', () => void camera.open());
 
@@ -863,6 +887,8 @@ $('btnLang').addEventListener('click', () => {
 });
 setLang(getLang());
 applyLang();
+
+if (!guideSeen()) showGuide(t);
 
 // PWA
 if ('serviceWorker' in navigator && import.meta.env.PROD) {

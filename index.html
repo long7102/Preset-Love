@@ -25,6 +25,7 @@
             <div id="addMenu" class="menu" hidden>
               <button id="btnOpen" data-i18n="chooseBtn">Chọn ảnh</button>
               <button id="btnCamera" data-i18n="camera">Chụp ảnh</button>
+              <button id="btnGuide" data-i18n="guideMenu">Hướng dẫn</button>
             </div>
           </div>
           <div class="add">
@@ -98,7 +99,6 @@
           <p class="cam-msg" id="camMsg" hidden></p>
         </div>
         <div class="cam-bottom">
-          <div class="cats" id="camCats"></div>
           <div class="cam-presets" id="camPresets"></div>
           <div class="cam-shutter">
             <button id="camShutter" data-i18n-title="camShutter" title="Chụp" disabled><i></i></button>
@@ -106,6 +106,8 @@
         </div>
         <video id="camVideo" class="cam-video" playsinline muted autoplay></video>
       </div>
+
+      <div id="guide" role="dialog" aria-modal="true" hidden></div>
 
       <input type="file" id="file" accept="image/*" hidden />
       <input type="file" id="lutFile" accept=".cube,text/plain" hidden />

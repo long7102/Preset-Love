@@ -214,7 +214,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
   font-variant-numeric: tabular-nums;
   padding: 4px 0 4px 8px;
 }
-.ruler { position: relative; height: 44px; }
+.ruler { position: relative; height: 52px; }
 /* Vạch chia: nhỏ mỗi 8px, to mỗi 40px. Là chức năng (đọc giá trị), không phải trang trí. */
 .ruler::before, .ruler::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; pointer-events: none; }
 .ruler::before { height: 14px; margin-top: -7px; background: repeating-linear-gradient(to right, #4a4a47 0 1px, transparent 1px 8px); } /* taste-skill-ignore: ruler ticks */
@@ -226,22 +226,23 @@ input[type='range'] {
   appearance: none;
   display: block;
   width: 100%;
-  height: 44px;
+  height: 52px;
   margin: 0;
   background: transparent;
+  touch-action: pan-y;
 }
-input[type='range']::-webkit-slider-runnable-track { height: 44px; background: transparent; }
-input[type='range']::-moz-range-track { height: 44px; background: transparent; }
+input[type='range']::-webkit-slider-runnable-track { height: 52px; background: transparent; }
+input[type='range']::-moz-range-track { height: 52px; background: transparent; }
 input[type='range']::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 4px;
-  height: 34px;
-  margin-top: 5px;
-  border-radius: 2px;
+  width: 30px;
+  height: 40px;
+  margin-top: 6px;
+  border-radius: 10px;
   background: var(--amber);
   border: 0;
 }
-input[type='range']::-moz-range-thumb { width: 4px; height: 34px; border-radius: 2px; background: var(--amber); border: 0; }
+input[type='range']::-moz-range-thumb { width: 30px; height: 40px; border-radius: 10px; background: var(--amber); border: 0; }
 
 /* ---- Hàng tham số (tab Chỉnh) ---- */
 .params { display: flex; gap: 6px; overflow-x: auto; margin: 0 -16px; padding: 4px 16px 6px; scrollbar-width: none; }
@@ -361,7 +362,7 @@ input.color::-moz-color-swatch { border: 0; border-radius: 8px; }
 .cam-bottom .cats { margin-bottom: 8px; }
 .cam-presets { display: flex; gap: 6px; overflow-x: auto; margin: 0 -16px; padding: 2px 16px 8px; scrollbar-width: none; }
 .cam-presets::-webkit-scrollbar { display: none; }
-.cam-presets .chip { flex: none; }
+.cam-presets .chip { flex: none; padding: 12px 16px; font-size: 14px; }
 .cam-shutter { display: flex; justify-content: center; padding-top: 6px; }
 #camShutter { width: 76px; height: 76px; border-radius: 50%; border: 4px solid var(--ivory); display: flex; align-items: center; justify-content: center; }
 #camShutter i { display: block; width: 56px; height: 56px; border-radius: 50%; background: var(--ivory); }
@@ -438,3 +439,20 @@ input.color::-moz-color-swatch { border: 0; border-radius: 8px; }
 
 .clear-recent { margin-top: 8px; width: 100%; padding: 10px; font-size: 13px; color: var(--muted); text-align: center; }
 .clear-recent:hover { color: var(--ink); }
+
+/* Hướng dẫn lần đầu */
+#guide { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 24px 24px calc(24px + env(safe-area-inset-bottom)); background: var(--ground); overflow-y: auto; }
+.guide-card { width: min(420px, 100%); text-align: center; }
+.guide-icon { width: 56px; height: 56px; margin: 0 auto 18px; fill: none; stroke: var(--amber); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; display: block; }
+.guide-icon:has(path[d^='M12 21s']) { fill: var(--amber); stroke: none; }
+.guide-card h2 { margin: 0 0 16px; font-size: 24px; font-weight: 600; letter-spacing: -0.01em; color: var(--ivory); }
+.guide-card p { margin: 0; color: var(--ink); font-size: 16px; line-height: 1.55; }
+.guide-card ol { margin: 0; padding: 0; list-style: none; text-align: left; counter-reset: s; display: flex; flex-direction: column; gap: 12px; }
+.guide-card li { counter-increment: s; position: relative; padding-left: 40px; font-size: 16px; line-height: 1.5; color: var(--ink); }
+.guide-card li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; background: var(--raise); color: var(--amber); font-weight: 600; font-size: 14px; display: flex; align-items: center; justify-content: center; }
+.guide-dots { display: flex; gap: 8px; }
+.guide-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.guide-dots i.on { background: var(--amber); }
+.guide-actions { display: flex; gap: 10px; width: min(420px, 100%); }
+.guide-actions .btn { flex: 1; }
+.guide-actions .primary { flex: 2; }

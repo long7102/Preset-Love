@@ -26,7 +26,6 @@ export class Camera {
   private stage = $('camStage');
   private video = $<HTMLVideoElement>('camVideo');
   private msgEl = $('camMsg');
-  private catsEl = $('camCats');
   private listEl = $('camPresets');
   private shutter = $<HTMLButtonElement>('camShutter');
   private r: Renderer | null = null;
@@ -34,7 +33,6 @@ export class Camera {
   private facing: 'environment' | 'user' = 'environment';
   private params = cloneParams(DEFAULTS);
   private presetId: string | null = null;
-  private cat = 'all';
   private raf = 0;
   private running = false;
 
@@ -163,17 +161,6 @@ export class Camera {
 
   private buildLists(): void {
     const t = this.hooks.t;
-    this.catsEl.textContent = '';
-    for (const c of ['all', 'film', 'camera', 'aesthetic', 'bw', 'mine']) {
-      const b = document.createElement('button');
-      b.className = 'chip' + (this.cat === c ? ' active' : '');
-      b.textContent = t('cat.' + c);
-      b.addEventListener('click', () => {
-        this.cat = c;
-        this.buildLists();
-      });
-      this.catsEl.append(b);
-    }
     this.listEl.textContent = '';
     const make = (id: string | null, name: string) => {
       const b = document.createElement('button');
@@ -184,6 +171,9 @@ export class Camera {
       this.listEl.append(b);
     };
     make(null, t('none'));
-    for (const p of this.hooks.presets()) if (this.cat === 'all' || p.cat === this.cat) make(p.id, p.name);
+    const order = ['film', 'camera', 'aesthetic', 'bw', 'mine'];
+    const all = this.hooks.presets().slice().sort((x, y) => order.indexOf(x.cat) - order.indexOf(y.cat));
+    for (const p of all) make(p.id, p.name);
+    this.listEl.querySelector('.chip.active')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   }
 }

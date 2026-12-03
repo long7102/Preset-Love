@@ -1,0 +1,127 @@
+// Màn hình hướng dẫn: hiện ở lần mở đầu tiên, mở lại được từ menu "+".
+const KEY = 'pl.guide';
+
+interface Slide {
+  icon: string;
+  title: string;
+  body?: string;
+  steps?: string[];
+}
+
+const ICONS = {
+  heart: '<path d="M12 21s-8-5-8-11.2A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.8C20 16 12 21 12 21z"/>',
+  sliders: '<path d="M4.5 8h15M4.5 16h15"/><circle cx="9" cy="8" r="2.4"/><circle cx="15.5" cy="16" r="2.4"/>',
+  camera: '<path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.2-2h6.6l1.2 2h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="13" r="3.4"/>',
+  share: '<path d="M12 15V4M8.5 7.5 12 4l3.5 3.5"/><path d="M7 11H6a1.5 1.5 0 0 0-1.5 1.5v6A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5v-6A1.5 1.5 0 0 0 18 11h-1"/>',
+};
+
+export function isStandalone(): boolean {
+  return window.matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
+}
+
+function isIos(): boolean {
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
+function slides(t: (k: string) => string): Slide[] {
+  const list: Slide[] = [
+    { icon: ICONS.heart, title: t('guide.welcome'), body: t('guide.welcomeBody') },
+    { icon: ICONS.sliders, title: t('guide.edit'), steps: [t('guide.edit1'), t('guide.edit2'), t('guide.edit3')] },
+    { icon: ICONS.camera, title: t('guide.cam'), steps: [t('guide.cam1'), t('guide.cam2'), t('guide.cam3')] },
+  ];
+  if (!isStandalone()) {
+    list.push(
+      isIos()
+        ? { icon: ICONS.share, title: t('guide.install'), steps: [t('guide.ios1'), t('guide.ios2'), t('guide.ios3'), t('guide.ios4')] }
+        : { icon: ICONS.share, title: t('guide.install'), steps: [t('guide.and1'), t('guide.and2'), t('guide.and3')] },
+    );
+  }
+  return list;
+}
+
+export function guideSeen(): boolean {
+  try {
+    return localStorage.getItem(KEY) === '1';
+  } catch {
+    return true;
+  }
+}
+
+export function showGuide(t: (k: string) => string): void {
+  const root = document.getElementById('guide')!;
+  const list = slides(t);
+  let i = 0;
+
+  const close = () => {
+    root.hidden = true;
+    root.textContent = '';
+    try {
+      localStorage.setItem(KEY, '1');
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const render = () => {
+    const s = list[i];
+    const last = i === list.length - 1;
+    root.textContent = '';
+    const card = document.createElement('div');
+    card.className = 'guide-card';
+
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.setAttribute('viewBox', '0 0 24 24');
+    icon.setAttribute('class', 'guide-icon');
+    icon.innerHTML = s.icon;
+    const title = document.createElement('h2');
+    title.textContent = s.title;
+    card.append(icon, title);
+
+    if (s.body) {
+      const p = document.createElement('p');
+      p.textContent = s.body;
+      card.append(p);
+    }
+    if (s.steps) {
+      const ol = document.createElement('ol');
+      for (const step of s.steps) {
+        const li = document.createElement('li');
+        li.textContent = step;
+        ol.append(li);
+      }
+      card.append(ol);
+    }
+
+    const dots = document.createElement('div');
+    dots.className = 'guide-dots';
+    list.forEach((_, k) => {
+      const d = document.createElement('i');
+      if (k === i) d.className = 'on';
+      dots.append(d);
+    });
+
+    const actions = document.createElement('div');
+    actions.className = 'guide-actions';
+    const skip = document.createElement('button');
+    skip.className = 'btn';
+    skip.textContent = t('guide.skip');
+    skip.hidden = last;
+    skip.addEventListener('click', close);
+    const next = document.createElement('button');
+    next.className = 'btn primary big';
+    next.textContent = last ? t('guide.start') : t('guide.next');
+    next.addEventListener('click', () => {
+      if (last) close();
+      else {
+        i++;
+        render();
+      }
+    });
+    actions.append(skip, next);
+
+    root.append(card, dots, actions);
+  };
+
+  root.hidden = false;
+  render();
+}

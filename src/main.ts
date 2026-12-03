@@ -9,6 +9,7 @@ import { parseCube } from './lut';
 import { extractPalette } from './palette';
 import { getLang, setLang, t } from './i18n';
 import { Camera } from './camera';
+import { canisterSvg } from './film';
 import { addRecent, listRecent } from './history';
 
 // ---------- Trạng thái ----------
@@ -457,29 +458,12 @@ function tabPalette(): void {
   bodyEl.append(acts);
 }
 
-// Màu nhãn ống phim cho nhóm Phim
-const FILM_LOOK: Record<string, { bg: string; fg: string; band: string; sub: string }> = {
-  'kodak-gold': { bg: '#f2b705', fg: '#7a1f10', band: '#c8321f', sub: 'ISO 200' },
-  portra: { bg: '#e9d9bd', fg: '#3b3a36', band: '#c0603a', sub: 'ISO 400' },
-  'fuji-400h': { bg: '#2f6b4f', fg: '#f1ede2', band: '#7bc4a4', sub: 'ISO 400' },
-  superia: { bg: '#1f5fa8', fg: '#ffffff', band: '#e24a3b', sub: 'ISO 400' },
-  cinestill: { bg: '#20222a', fg: '#ff7a4d', band: '#3aa6d8', sub: 'ISO 800T' },
-  polaroid: { bg: '#f1efe8', fg: '#222222', band: '#3d7fd8', sub: 'ISO 600' },
-  sepia: { bg: '#8a6b45', fg: '#f1e4c9', band: '#c9a66b', sub: 'ISO 100' },
-};
-
 function canister(id: string, name: string, active: boolean): HTMLElement {
-  const look = FILM_LOOK[id] ?? { bg: '#3a3a3a', fg: '#f1ede2', band: '#8d8a82', sub: '' };
   const b = h('button', 'film' + (active ? ' active' : ''));
   b.dataset.id = id;
-  b.style.setProperty('--bg', look.bg);
-  b.style.setProperty('--fg', look.fg);
-  b.style.setProperty('--band', look.band);
-  const label = h('span', 'label');
-  label.append(h('i', 'stripe'), h('b', '', id ? name : ''), h('em', '', look.sub));
   const can = h('span', 'can');
-  can.append(h('i', 'cap'), label, h('i', 'base'));
-  b.append(h('span', 'leader'), can, h('span', 'fname', name));
+  can.innerHTML = canisterSvg(id, name);
+  b.append(can, h('span', 'fname', name));
   return b;
 }
 

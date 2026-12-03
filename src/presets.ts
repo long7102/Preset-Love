@@ -238,6 +238,44 @@ export const PRESETS: Preset[] = [
     },
   },
 
+  // ----- Thêm phim -----
+  {
+    id: 'ektar', cat: 'film', vi: 'Ektar 100', en: 'Ektar 100',
+    p: { contrast: 0.2, saturation: 0.28, vibrance: 0.1, temperature: 0.06, highlights: -0.08, grain: 0.08, hsl: hsl({ 0: [0, 0.12, 0], 5: [0, 0.1, -0.05] }) },
+  },
+  {
+    id: 'ultramax', cat: 'film', vi: 'Ultramax 400', en: 'Ultramax 400',
+    p: {
+      temperature: 0.2, contrast: 0.16, saturation: 0.16, fade: 0.1, grain: 0.25, highlights: -0.05,
+      shadowColor: '#6a4a2a', shadowAmt: 0.18, highlightColor: '#ffe2a8', highlightAmt: 0.15,
+    },
+  },
+  {
+    id: 'agfa-vista', cat: 'film', vi: 'Agfa Vista 200', en: 'Agfa Vista 200',
+    p: {
+      temperature: 0.1, tint: 0.05, contrast: 0.14, saturation: 0.12, fade: 0.14, grain: 0.22,
+      shadowColor: '#5a2a4a', shadowAmt: 0.18, hsl: hsl({ 0: [0, 0.2, 0], 7: [0, 0.1, 0] }),
+    },
+  },
+  {
+    id: 'fuji-c200', cat: 'film', vi: 'Fuji C200', en: 'Fuji C200',
+    p: {
+      temperature: -0.04, tint: -0.06, contrast: 0.1, saturation: 0.1, fade: 0.14, grain: 0.22,
+      shadowColor: '#1d5a4a', shadowAmt: 0.2, highlightColor: '#d9f0d0', highlightAmt: 0.12, hsl: hsl({ 3: [0.04, 0.15, 0] }),
+    },
+  },
+  {
+    id: 'provia', cat: 'film', vi: 'Provia 100F', en: 'Provia 100F',
+    p: { contrast: 0.18, saturation: 0.14, vibrance: 0.1, temperature: -0.03, shadows: -0.08, hsl: hsl({ 5: [0, 0.15, -0.05] }) },
+  },
+  {
+    id: 'lomo-purple', cat: 'film', vi: 'Lomo tím', en: 'Lomo Purple',
+    p: {
+      contrast: 0.26, saturation: 0.1, tint: 0.14, temperature: -0.08, fade: 0.1, vignette: 0.42, grain: 0.3,
+      shadowColor: '#4a2a7a', shadowAmt: 0.3, highlightColor: '#ffd0e8', highlightAmt: 0.15, hsl: hsl({ 3: [0.08, -0.2, 0], 6: [0, 0.2, 0] }),
+    },
+  },
+
   // ----- Kiểu máy ảnh số/ứng dụng chụp (lấy cảm hứng từ Dazz, Halide...) -----
   {
     id: 'ccd-2000', cat: 'camera', vi: 'CCD đời 2000', en: 'CCD 2000s',

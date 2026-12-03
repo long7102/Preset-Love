@@ -39,6 +39,29 @@ const BOOTH_RATIOS = [
 const TIMERS = [0, 3, 10];
 const MAX_ZOOM = 5;
 
+/** Làm nét nhẹ (unsharp 3×3): khung hình lấy từ video thường mềm hơn ảnh tĩnh do bị nén và khử nhiễu. */
+function sharpen(cv: HTMLCanvasElement, amount = 0.45): void {
+  const w = cv.width;
+  const h = cv.height;
+  if (w < 3 || h < 3 || w * h > 12_600_000) return;
+  const ctx = cv.getContext('2d')!;
+  const img = ctx.getImageData(0, 0, w, h);
+  const s = img.data;
+  const d = new Uint8ClampedArray(s);
+  const row = w * 4;
+  const k = amount;
+  const c0 = 1 + 4 * k;
+  for (let y = 1; y < h - 1; y++) {
+    let i = y * row + 4;
+    for (let x = 1; x < w - 1; x++, i += 4) {
+      d[i] = s[i] * c0 - k * (s[i - 4] + s[i + 4] + s[i - row] + s[i + row]);
+      d[i + 1] = s[i + 1] * c0 - k * (s[i - 3] + s[i + 5] + s[i + 1 - row] + s[i + 1 + row]);
+      d[i + 2] = s[i + 2] * c0 - k * (s[i - 2] + s[i + 6] + s[i + 2 - row] + s[i + 2 + row]);
+    }
+  }
+  ctx.putImageData(new ImageData(d, w, h), 0, 0);
+}
+
 export class Camera {
   private root = $<HTMLElement>('cam');
   private canvas = $<HTMLCanvasElement>('camView');
@@ -284,7 +307,8 @@ export class Camera {
     }
     this.msg(this.hooks.t('camStarting'));
     try {
-      const size = { width: { ideal: 3840 }, height: { ideal: 2160 } };
+      // Xin độ phân giải cao theo tỉ lệ 4:3 của cảm biến (ảnh tĩnh nét hơn khung 16:9)
+      const size = { width: { ideal: 4032 }, height: { ideal: 3024 } };
       const video: MediaTrackConstraints =
         this.useWide && this.wideId ? { deviceId: { exact: this.wideId }, ...size } : { facingMode: { ideal: this.facing }, ...size };
       if (!live) {
@@ -548,10 +572,10 @@ export class Camera {
     view.style.height = `${Math.floor(h)}px`;
     this.canvas.style.width = '100%';
     this.canvas.style.height = '100%';
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
     let pw = Math.round(w * dpr);
     let ph = Math.round(h * dpr);
-    const cap = 1440 / Math.max(pw, ph);
+    const cap = 1800 / Math.max(pw, ph);
     if (cap < 1) { pw = Math.round(pw * cap); ph = Math.round(ph * cap); }
     this.r!.resize(Math.max(1, pw), Math.max(1, ph));
   }
@@ -671,6 +695,7 @@ export class Camera {
     out.width = Math.round(c.pw);
     out.height = Math.round(c.ph);
     out.getContext('2d')!.drawImage(v, c.x * v.videoWidth, c.y * v.videoHeight, c.pw, c.ph, 0, 0, out.width, out.height);
+    sharpen(out);
     this.stage.classList.add('flash');
     setTimeout(() => this.stage.classList.remove('flash'), 160);
     return out;
@@ -738,7 +763,7 @@ export class Camera {
     for (const f of files.slice(0, 4)) {
       try {
         const bmp = await createImageBitmap(f);
-        const k = Math.min(1, 1000 / Math.max(bmp.width, bmp.height));
+        const k = Math.min(1, 1800 / Math.max(bmp.width, bmp.height));
         const c = document.createElement('canvas');
         const ar = BOOTH_RATIOS[this.boothIdx].value;
         let sw = bmp.width, sh = bmp.width / ar;
@@ -764,11 +789,11 @@ export class Camera {
     await document.fonts.load('500 40px "Archivo Variable"');
     const ar = frames[0].width / frames[0].height;
     const cols = ar > 1.1 ? 1 : 2;
-    const cw = Math.min(frames[0].width, cols === 1 ? 560 : ar > 0.9 ? 640 : 520);
+    const cw = Math.min(frames[0].width, cols === 1 ? 1100 : ar > 0.9 ? 1300 : 1000);
     const ch = Math.round(cw / ar);
-    const m = 40;
-    const gap = 24;
-    const foot = 120;
+    const m = 64;
+    const gap = 40;
+    const foot = 170;
     const rows = Math.ceil(frames.length / cols);
     const out = document.createElement('canvas');
     out.width = cols * cw + (cols - 1) * gap + m * 2;
@@ -784,7 +809,7 @@ export class Camera {
     ctx.fillStyle = '#2b2722';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '500 40px "Archivo Variable", system-ui, sans-serif';
+    ctx.font = '500 56px "Archivo Variable", system-ui, sans-serif';
     ctx.fillText('Preset Love', out.width / 2, out.height - foot / 2);
     return out;
   }

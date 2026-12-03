@@ -133,7 +133,7 @@ function paintFx(): void {
   const spec = frameSpec(state.fx.frame, iw, ih);
   const Wt = iw + spec.l + spec.r;
   const Ht = ih + spec.t + spec.b;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
   const fw = Math.max(1, Math.round(frame.clientWidth * dpr));
   const fh = Math.max(1, Math.round(frame.clientHeight * dpr));
   if (frameView.width !== fw || frameView.height !== fh) { frameView.width = fw; frameView.height = fh; }
@@ -247,10 +247,10 @@ function layout(): void {
   imgbox.style.top = `${(spec.t / Ht) * 100}%`;
   imgbox.style.width = `${(renderer.imgW / Wt) * 100}%`;
   imgbox.style.height = `${(renderer.imgH / Ht) * 100}%`;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
   let pw = Math.round(w * (renderer.imgW / Wt) * dpr);
   let ph = Math.round(hh * (renderer.imgH / Ht) * dpr);
-  const cap = 2048 / Math.max(pw, ph);
+  const cap = 2560 / Math.max(pw, ph);
   if (cap < 1) { pw = Math.round(pw * cap); ph = Math.round(ph * cap); }
   renderer.resize(Math.max(1, pw), Math.max(1, ph));
   render();

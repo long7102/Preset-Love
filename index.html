@@ -58,13 +58,20 @@
         <div class="empty" id="empty">
           <h1 data-i18n="chooseTitle">Chọn một tấm ảnh để bắt đầu</h1>
           <p data-i18n="chooseHint"></p>
-          <div class="empty-actions">
-            <button id="btnChoose" class="btn primary big" data-i18n="chooseBtn">Chọn ảnh</button>
-            <button id="btnShoot" class="btn big" data-i18n="camera">Chụp ảnh</button>
-          </div>
-          <div class="empty-actions two">
-            <button id="btnBoothHome" class="btn big" data-i18n="modeBooth">Photobooth</button>
-            <button id="btnCollageHome" class="btn big" data-i18n="collage">Ghép ảnh</button>
+          <button id="btnChoose" class="btn primary big wide" data-i18n="chooseBtn">Chọn ảnh</button>
+          <div class="tiles">
+            <button id="btnShoot" class="tile">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.2-2h6.6l1.2 2h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z" /><circle cx="12" cy="13" r="3.4" /></svg>
+              <span data-i18n="camera">Chụp ảnh</span>
+            </button>
+            <button id="btnBoothHome" class="tile">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="1.5" /><path d="M7 9h10M7 15h10" /></svg>
+              <span data-i18n="modeBooth">Photobooth</span>
+            </button>
+            <button id="btnCollageHome" class="tile">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.2" /><rect x="13" y="4" width="7" height="7" rx="1.2" /><rect x="4" y="13" width="7" height="7" rx="1.2" /><rect x="13" y="13" width="7" height="7" rx="1.2" /></svg>
+              <span data-i18n="collage">Ghép ảnh</span>
+            </button>
           </div>
           <button id="btnGuideHome" class="empty-link" data-i18n="guideHome">Xem hướng dẫn nhanh</button>
         </div>

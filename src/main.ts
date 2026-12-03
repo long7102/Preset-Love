@@ -1222,6 +1222,8 @@ const collage = new Collage({
 });
 $('btnCollage').addEventListener('click', () => collage.open());
 $('btnGuide').addEventListener('click', () => showGuide(t));
+$('btnHelp').addEventListener('click', () => showGuide(t));
+$('btnGuideHome').addEventListener('click', () => showGuide(t));
 $('btnCamera').addEventListener('click', () => void camera.open());
 $('btnShoot').addEventListener('click', () => void camera.open());
 $('btnBoothHome').addEventListener('click', () => void camera.open('booth'));

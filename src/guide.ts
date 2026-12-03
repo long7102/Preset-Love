@@ -1,5 +1,5 @@
 // Màn hình hướng dẫn: hiện ở lần mở đầu tiên, mở lại được từ menu "+".
-const KEY = 'pl.guide';
+const KEY = 'pl.guide2'; // đổi khi hướng dẫn thay đổi lớn, để người dùng cũ cũng thấy lại một lần
 
 interface Slide {
   icon: string;

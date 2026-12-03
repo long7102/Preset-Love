@@ -36,6 +36,9 @@
             </button>
             <div id="recentMenu" class="menu recent" hidden></div>
           </div>
+          <button id="btnHelp" class="link icon" data-i18n-title="guideMenu" title="Hướng dẫn">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2.9-1.2 1.7M12 16.6v.1" /></svg>
+          </button>
         </div>
         <b class="brand">Preset Love</b>
         <div class="top-actions">
@@ -63,6 +66,7 @@
             <button id="btnBoothHome" class="btn big" data-i18n="modeBooth">Photobooth</button>
             <button id="btnCollageHome" class="btn big" data-i18n="collage">Ghép ảnh</button>
           </div>
+          <button id="btnGuideHome" class="empty-link" data-i18n="guideHome">Xem hướng dẫn nhanh</button>
         </div>
         <div class="frame" id="frame" hidden>
           <div class="imgbox" id="imgbox">
@@ -138,7 +142,6 @@
             <button id="camShutter" data-i18n-title="camShutter" title="Chụp" disabled><i></i></button>
           </div>
           <div class="cam-booth-row" id="camBoothRow" hidden>
-            <button id="camLayout" class="cam-pick"></button>
             <button id="camPick" class="cam-pick" data-i18n="boothPick">Chọn 4 ảnh từ máy</button>
           </div>
           <input type="file" id="boothFile" accept="image/*" multiple hidden />

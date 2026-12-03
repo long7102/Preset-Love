@@ -30,6 +30,12 @@ const RATIOS: { label: string; value: number | null }[] = [
   { label: '4:3', value: 3 / 4 },
   { label: '16:9', value: 9 / 16 },
 ];
+// Photobooth: mỗi tấm là ảnh ngang, vuông hoặc dọc 3:4; ngang thì xếp dải dọc, vuông/dọc thì xếp lưới 2×2
+const BOOTH_RATIOS = [
+  { label: '4:3', value: 4 / 3 },
+  { label: '1:1', value: 1 },
+  { label: '3:4', value: 3 / 4 },
+];
 const TIMERS = [0, 3, 10];
 const MAX_ZOOM = 5;
 
@@ -69,6 +75,7 @@ export class Camera {
   private params = cloneParams(DEFAULTS);
   private presetId: string | null = null;
   private ratioIdx = 0;
+  private boothIdx = 0;
   private timerIdx = 0;
   private zoom = 1;
   private counting = 0;
@@ -80,11 +87,6 @@ export class Camera {
   constructor(private hooks: CameraHooks) {
     $('camClose').addEventListener('click', () => this.close());
     const setMode = (mode: 'photo' | 'booth' | 'video') => this.setMode(mode);
-    $('camLayout').addEventListener('click', () => {
-      this.boothLayout = this.boothLayout === 'grid' ? 'strip' : 'grid';
-      try { localStorage.setItem('pl.boothLayout', this.boothLayout); } catch { /* ignore */ }
-      this.updateLayoutBtn();
-    });
     $('camPick').addEventListener('click', () => $<HTMLInputElement>('boothFile').click());
     $<HTMLInputElement>('boothFile').addEventListener('change', (e) => {
       const input = e.target as HTMLInputElement;
@@ -104,8 +106,9 @@ export class Camera {
     });
     this.shutter.addEventListener('click', () => this.onShutter());
     this.ratioBtn.addEventListener('click', () => {
-      if (this.rec) return;
-      this.ratioIdx = (this.ratioIdx + 1) % RATIOS.length;
+      if (this.rec || this.boothRun) return;
+      if (this.booth) this.boothIdx = (this.boothIdx + 1) % BOOTH_RATIOS.length;
+      else this.ratioIdx = (this.ratioIdx + 1) % RATIOS.length;
       this.updateTools();
     });
     this.timerBtn.addEventListener('click', () => {
@@ -136,12 +139,6 @@ export class Camera {
     return !this.root.hidden;
   }
 
-  private boothLayout: 'grid' | 'strip' = localStorage.getItem('pl.boothLayout') === 'strip' ? 'strip' : 'grid';
-
-  private updateLayoutBtn(): void {
-    $<HTMLElement>('camLayout').textContent = this.hooks.t(this.boothLayout === 'strip' ? 'boothStrip' : 'boothGrid');
-  }
-
   private setMode(mode: 'photo' | 'booth' | 'video'): void {
     if (this.rec || this.boothRun) return;
     this.videoMode = mode === 'video';
@@ -151,7 +148,7 @@ export class Camera {
     this.videoBtn.classList.toggle('on', mode === 'video');
     this.shutter.dataset.mode = mode;
     $<HTMLElement>('camBoothRow').hidden = mode !== 'booth';
-    this.updateLayoutBtn();
+    this.updateTools();
   }
 
   async open(mode: 'photo' | 'booth' | 'video' = 'photo'): Promise<void> {
@@ -268,7 +265,7 @@ export class Camera {
   }
 
   private updateTools(): void {
-    this.ratioBtn.textContent = RATIOS[this.ratioIdx].label;
+    this.ratioBtn.textContent = this.booth ? BOOTH_RATIOS[this.boothIdx].label : RATIOS[this.ratioIdx].label;
     const secs = TIMERS[this.timerIdx];
     this.timerBtn.dataset.s = secs ? `${secs}s` : '';
     this.timerBtn.classList.toggle('on', secs > 0);
@@ -287,7 +284,7 @@ export class Camera {
     const vw = this.video.videoWidth;
     const vh = this.video.videoHeight;
     // Photobooth: mỗi tấm luôn là ảnh ngang 4:3
-    const target = this.booth ? 4 / 3 : RATIOS[this.ratioIdx].value ?? vw / vh;
+    const target = this.booth ? BOOTH_RATIOS[this.boothIdx].value : RATIOS[this.ratioIdx].value ?? vw / vh;
     let cw = vw;
     let ch = vw / target;
     if (ch > vh) {
@@ -504,10 +501,11 @@ export class Camera {
     for (const f of files.slice(0, 4)) {
       try {
         const bmp = await createImageBitmap(f);
-        const k = Math.min(1, 1000 / bmp.width);
+        const k = Math.min(1, 1000 / Math.max(bmp.width, bmp.height));
         const c = document.createElement('canvas');
-        let sw = bmp.width, sh = bmp.width * 0.75;
-        if (sh > bmp.height) { sh = bmp.height; sw = bmp.height / 0.75; }
+        const ar = BOOTH_RATIOS[this.boothIdx].value;
+        let sw = bmp.width, sh = bmp.width / ar;
+        if (sh > bmp.height) { sh = bmp.height; sw = bmp.height * ar; }
         c.width = Math.round(sw * k);
         c.height = Math.round(sh * k);
         c.getContext('2d')!.drawImage(bmp, (bmp.width - sw) / 2, (bmp.height - sh) / 2, sw, sh, 0, 0, c.width, c.height);
@@ -527,9 +525,10 @@ export class Camera {
   private async composeStrip(frames: HTMLCanvasElement[]): Promise<HTMLCanvasElement | null> {
     if (!frames.length) return null;
     await document.fonts.load('500 40px "Archivo Variable"');
-    const cols = this.boothLayout === 'strip' ? 1 : 2;
-    const cw = Math.min(frames[0].width, cols === 1 ? 560 : 720);
-    const ch = Math.round(cw * 0.75);
+    const ar = frames[0].width / frames[0].height;
+    const cols = ar > 1.1 ? 1 : 2;
+    const cw = Math.min(frames[0].width, cols === 1 ? 560 : ar > 0.9 ? 640 : 520);
+    const ch = Math.round(cw / ar);
     const m = 40;
     const gap = 24;
     const foot = 120;

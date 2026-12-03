@@ -116,6 +116,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
 .empty .btn { background: #14110b; color: var(--ivory); }
 .empty .btn.primary { background: var(--amber); color: var(--amber-ink); }
 .empty-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.empty-link { margin-top: 18px; padding: 6px 0; font-size: 15px; font-weight: 600; color: #14110b; text-decoration: underline; text-underline-offset: 4px; }
 .empty-actions.two { margin-top: 10px; }
 .empty-actions.two .btn { flex: 1; }
 

@@ -51,7 +51,22 @@ export interface BlendOpts {
 }
 
 const CAPTION_FONT = '"Archivo Variable", system-ui, sans-serif';
-export const fxFontsReady = (): Promise<unknown> => document.fonts.load(`500 24px ${CAPTION_FONT}`);
+// Mỗi kiểu chữ có phông riêng (đều hỗ trợ tiếng Việt có dấu)
+export const STYLE_FONT: Record<string, { css: string; italic?: boolean; scale: number }> = {
+  bottom: { css: '"Playfair Display", Georgia, serif', italic: true, scale: 1.12 },
+  left: { css: '"Patrick Hand", "Archivo Variable", sans-serif', scale: 1.3 },
+  right: { css: CAPTION_FONT, scale: 1 },
+  vertical: { css: CAPTION_FONT, scale: 1 },
+  center: { css: CAPTION_FONT, scale: 1 },
+  tilt: { css: '"Dancing Script", "Archivo Variable", cursive', scale: 1.35 },
+};
+export const fxFontsReady = (): Promise<unknown> =>
+  Promise.all([
+    document.fonts.load(`500 24px ${CAPTION_FONT}`),
+    document.fonts.load('italic 400 24px "Playfair Display"', 'Ăâêôơư'),
+    document.fonts.load('400 24px "Patrick Hand"', 'Ăâêôơư'),
+    document.fonts.load('700 24px "Dancing Script"', 'Ăâêôơư'),
+  ]);
 
 function roundRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
   const k = Math.min(r, w / 2, h / 2);
@@ -86,8 +101,11 @@ function drawText(ctx: CanvasRenderingContext2D, spec: FrameSpec, w: number, h: 
   }
   ctx.fillStyle = ink;
   ctx.textBaseline = 'middle';
-  const block = (size: number, weight: number, step: number, align: CanvasTextAlign, x: number, cy: number): void => {
-    ctx.font = `${weight} ${size}px ${CAPTION_FONT}`;
+  const sf = STYLE_FONT[style] ?? STYLE_FONT.bottom;
+  const block = (size0: number, weight: number, step0: number, align: CanvasTextAlign, x: number, cy: number): void => {
+    const size = size0 * sf.scale;
+    const step = step0 * sf.scale;
+    ctx.font = `${sf.italic ? 'italic ' : ''}${sf.css === CAPTION_FONT ? weight : sf.css.includes('Dancing') ? 700 : 400} ${size}px ${sf.css}`;
     ctx.textAlign = align;
     let y = cy - ((lines.length - 1) * step) / 2;
     for (const l of lines) { ctx.fillText(l, x, y); y += step; }

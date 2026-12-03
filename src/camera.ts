@@ -80,6 +80,13 @@ export class Camera {
   constructor(private hooks: CameraHooks) {
     $('camClose').addEventListener('click', () => this.close());
     const setMode = (mode: 'photo' | 'booth' | 'video') => this.setMode(mode);
+    $('camPick').addEventListener('click', () => $<HTMLInputElement>('boothFile').click());
+    $<HTMLInputElement>('boothFile').addEventListener('change', (e) => {
+      const input = e.target as HTMLInputElement;
+      const files = [...(input.files ?? [])];
+      input.value = '';
+      void this.boothFromFiles(files);
+    });
     this.photoBtn.addEventListener('click', () => setMode('photo'));
     this.boothBtn.addEventListener('click', () => setMode('booth'));
     this.videoBtn.addEventListener('click', () => setMode('video'));
@@ -132,6 +139,7 @@ export class Camera {
     this.boothBtn.classList.toggle('on', mode === 'booth');
     this.videoBtn.classList.toggle('on', mode === 'video');
     this.shutter.dataset.mode = mode;
+    $<HTMLElement>('camPick').hidden = mode !== 'booth';
   }
 
   async open(mode: 'photo' | 'booth' | 'video' = 'photo'): Promise<void> {
@@ -253,9 +261,9 @@ export class Camera {
     this.timerBtn.dataset.s = secs ? `${secs}s` : '';
     this.timerBtn.classList.toggle('on', secs > 0);
     this.gridBtn.classList.toggle('on', !this.gridEl.hasAttribute('hidden'));
-    // Ảnh chụp bằng camera luôn có dấu ngày giờ của máy; kiểu VHS thì in kiểu băng từ.
+    // Chỉ kiểu VHS mới in dấu ngày giờ của máy.
     const cur = this.presetId ? this.hooks.presets().find((x) => x.id === this.presetId) : null;
-    const mode = cur?.stamp || 2;
+    const mode = cur?.stamp || 0;
     const lines = stampLines(mode, new Date());
     this.stampEl.hidden = !lines.length;
     this.stampEl.dataset.mode = String(mode);
@@ -266,7 +274,8 @@ export class Camera {
   private cropRect(): { x: number; y: number; w: number; h: number; pw: number; ph: number } {
     const vw = this.video.videoWidth;
     const vh = this.video.videoHeight;
-    const target = RATIOS[this.ratioIdx].value ?? vw / vh;
+    // Photobooth: mỗi tấm luôn là ảnh ngang 4:3
+    const target = this.booth ? 4 / 3 : RATIOS[this.ratioIdx].value ?? vw / vh;
     let cw = vw;
     let ch = vw / target;
     if (ch > vh) {
@@ -476,29 +485,59 @@ export class Camera {
     delete this.shutter.dataset.rec;
   }
 
+  /** Ghép 4 ảnh có sẵn trong máy thành tấm photobooth (mỗi ảnh được cắt ngang 4:3). */
+  private async boothFromFiles(files: File[]): Promise<void> {
+    if (files.length < 4) { this.msg(this.hooks.t('boothNeed')); setTimeout(() => this.msg(''), 2500); return; }
+    const frames: HTMLCanvasElement[] = [];
+    for (const f of files.slice(0, 4)) {
+      try {
+        const bmp = await createImageBitmap(f);
+        const k = Math.min(1, 1000 / bmp.width);
+        const c = document.createElement('canvas');
+        let sw = bmp.width, sh = bmp.width * 0.75;
+        if (sh > bmp.height) { sh = bmp.height; sw = bmp.height / 0.75; }
+        c.width = Math.round(sw * k);
+        c.height = Math.round(sh * k);
+        c.getContext('2d')!.drawImage(bmp, (bmp.width - sw) / 2, (bmp.height - sh) / 2, sw, sh, 0, 0, c.width, c.height);
+        bmp.close();
+        frames.push(c);
+      } catch { this.msg(this.hooks.t('boothNeed')); return; }
+    }
+    const strip = await this.composeStrip(frames);
+    if (!strip) return;
+    const params = cloneParams(this.params);
+    const id = this.presetId;
+    this.close();
+    this.hooks.onCapture(strip, params, id, false);
+  }
+
+  /** 4 ảnh ngang xếp lưới 2×2, nền giấy kem, chữ Preset Love ở dưới. */
   private async composeStrip(frames: HTMLCanvasElement[]): Promise<HTMLCanvasElement | null> {
     if (!frames.length) return null;
     await document.fonts.load('500 40px "Archivo Variable"');
-    const k = Math.min(900 / frames[0].width, 700 / frames[0].height, 1);
-    const cw = Math.round(frames[0].width * k);
-    const ch = Math.round(frames[0].height * k);
-    const m = 48;
-    const gap = 32;
-    const foot = 170;
+    const cw = Math.min(frames[0].width, 720);
+    const ch = Math.round(cw * 0.75);
+    const m = 40;
+    const gap = 24;
+    const foot = 120;
+    const cols = 2;
+    const rows = Math.ceil(frames.length / cols);
     const out = document.createElement('canvas');
-    out.width = cw + m * 2;
-    out.height = m + frames.length * ch + (frames.length - 1) * gap + foot;
+    out.width = cols * cw + (cols - 1) * gap + m * 2;
+    out.height = m + rows * ch + (rows - 1) * gap + foot;
     const ctx = out.getContext('2d')!;
     ctx.fillStyle = '#f3efe4';
     ctx.fillRect(0, 0, out.width, out.height);
-    frames.forEach((f, i) => ctx.drawImage(f, m, m + i * (ch + gap), cw, ch));
+    frames.forEach((f, i) => {
+      const x = m + (i % cols) * (cw + gap);
+      const y = m + Math.floor(i / cols) * (ch + gap);
+      ctx.drawImage(f, 0, 0, f.width, f.height, x, y, cw, ch);
+    });
     ctx.fillStyle = '#2b2722';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '500 44px "Archivo Variable", system-ui, sans-serif';
-    const d = new Date();
-    const date = `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
-    ctx.fillText(`Preset Love  ${date}`, out.width / 2, out.height - foot / 2);
+    ctx.font = '500 40px "Archivo Variable", system-ui, sans-serif';
+    ctx.fillText('Preset Love', out.width / 2, out.height - foot / 2);
     return out;
   }
 

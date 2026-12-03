@@ -14,6 +14,12 @@
 @import '@fontsource/space-mono/latin-700.css';
 @import '@fontsource/playfair-display/latin-700.css';
 @import '@fontsource/playfair-display/latin-700-italic.css';
+@import '@fontsource/playfair-display/latin-400-italic.css';
+@import '@fontsource/playfair-display/vietnamese-400-italic.css';
+@import '@fontsource/patrick-hand/latin-400.css';
+@import '@fontsource/patrick-hand/vietnamese-400.css';
+@import '@fontsource/dancing-script/latin-700.css';
+@import '@fontsource/dancing-script/vietnamese-700.css';
 @import '@fontsource/cormorant-garamond/latin-300-italic.css';
 
 :root {
@@ -543,6 +549,8 @@ input.color::-moz-color-swatch { border: 0; border-radius: 8px; }
 .col-slider input[type='range']::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; background: var(--amber); border: 0; }
 
 /* Quay video */
+.cam-pick { align-self: center; margin: 4px auto 0; padding: 8px 16px; border-radius: 999px; background: var(--surface-2, #1c1c1c); color: var(--ivory, #f3efe4); font-size: 13px; }
+.cam-pick[hidden] { display: none; }
 .cam-modes { display: flex; justify-content: center; gap: 22px; padding: 10px 0 2px; }
 .cam-modes button { font-size: 13px; letter-spacing: 0.04em; color: var(--muted); padding: 4px 6px; }
 .cam-modes button.on { color: var(--amber); font-weight: 600; }

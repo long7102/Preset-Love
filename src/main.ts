@@ -13,7 +13,7 @@ import { Collage } from './collage';
 import { drawStamp, stampReady } from './stamp';
 import { showSocial } from './social';
 import { extractLook } from './extract';
-import { FRAMES, FrameKind, TEXT_STYLES, TextStyle, drawBlend, drawFrame, formatDate, frameSpec, fxFontsReady } from './fx';
+import { FRAMES, FrameKind, TEXT_STYLES, TextStyle, drawBlend, drawFrame, formatDate, frameSpec, fxFontsReady, STYLE_FONT } from './fx';
 import { canisterSvg } from './film';
 import { guideSeen, showGuide } from './guide';
 import { addRecent, clearRecent, listRecent } from './history';
@@ -160,7 +160,7 @@ function render(): void {
 /** Kiểu dấu ngày giờ đang áp dụng: theo bộ lọc (VHS) hoặc ảnh chụp từ camera, còn lại không có. */
 function stampMode(): number {
   const pr = state.activePreset ? PRESETS.find((x) => x.id === state.activePreset) : undefined;
-  return pr?.stamp || (state.shot ? 2 : 0);
+  return pr?.stamp || 0;
 }
 function schedule(): void {
   if (raf) return;
@@ -608,6 +608,9 @@ function tabFrame(): void {
   const styles = h('div', 'cats');
   for (const k of TEXT_STYLES) {
     const b = h('button', 'chip' + (fx.tstyle === k ? ' active' : ''), t('ts.' + k));
+    const sf = STYLE_FONT[k];
+    b.style.fontFamily = sf.css;
+    if (sf.italic) b.style.fontStyle = 'italic';
     b.addEventListener('click', () => { fx.tstyle = k; schedule(); showTab('frame'); });
     styles.append(b);
   }

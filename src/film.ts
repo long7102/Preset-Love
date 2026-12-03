@@ -149,33 +149,75 @@ const NEUTRAL: Label = {
 
 let counter = 0;
 
+/** Vạch xước nhỏ, cố định để mỗi hộp phim trông có tuổi nhưng không nhấp nháy giữa các lần vẽ. */
+const SCRATCHES = [
+  [24, 40, 31, 96], [47, 30, 44, 71], [58, 62, 62, 118], [33, 88, 38, 124], [52, 98, 49, 125],
+];
+
 export function canisterSvg(id: string): string {
   const label = LABELS[id] ?? NEUTRAL;
   const n = counter++;
+  const ribs = Array.from({ length: 9 }, (_, k) => `<rect x="${20 + k * 5.4}" y="0" width=".7" height="12" fill="#000" opacity=".28"/>`).join('');
+  const holes = (y: number) => Array.from({ length: 7 }, (_, k) => `<rect x="${73 + k * 6.2}" y="${y}" width="3.4" height="2.8" rx=".7" fill="#0e0c0a"/>`).join('');
+  const frames = [0, 1, 2].map((k) => `<rect x="${73 + k * 13}" y="48" width="11" height="22" fill="#2a2118"/><rect x="${74 + k * 13}" y="49" width="9" height="20" fill="${['#6e7f5a', '#9a7a4e', '#58667a'][k]}" opacity=".75"/>`).join('');
+  const scr = SCRATCHES.map(([a, b, c, d]) => `<path d="M${a} ${b}L${c} ${d}" stroke="#fff" stroke-opacity=".28" stroke-width=".35"/>`).join('');
   return `<svg viewBox="0 0 120 150" width="96" height="120" aria-hidden="true">
 <defs>
 <linearGradient id="cy${n}" x1="0" x2="1">
-<stop offset="0" stop-color="#000" stop-opacity=".5"/><stop offset=".28" stop-color="#fff" stop-opacity=".2"/><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/>
+<stop offset="0" stop-color="#000" stop-opacity=".5"/><stop offset=".28" stop-color="#fff" stop-opacity=".22"/><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/>
 </linearGradient>
 <linearGradient id="mt${n}" x1="0" x2="1">
-<stop offset="0" stop-color="#1c1c1c"/><stop offset=".3" stop-color="#555"/><stop offset=".6" stop-color="#2a2a2a"/><stop offset="1" stop-color="#111"/>
+<stop offset="0" stop-color="#2a2824"/><stop offset=".22" stop-color="#8d8a82"/><stop offset=".4" stop-color="#4a4843"/><stop offset=".7" stop-color="#6b6861"/><stop offset="1" stop-color="#1a1917"/>
 </linearGradient>
+<linearGradient id="ag${n}" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#7a5a22" stop-opacity=".35"/><stop offset=".18" stop-color="#7a5a22" stop-opacity="0"/><stop offset=".85" stop-color="#7a5a22" stop-opacity="0"/><stop offset="1" stop-color="#5a3c12" stop-opacity=".4"/>
+</linearGradient>
+<radialGradient id="rg${n}" cx=".5" cy=".5" r=".6"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#2a1a05" stop-opacity=".35"/></radialGradient>
+<filter id="pp${n}" x="0" y="0" width="100%" height="100%">
+<feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="${n % 9 + 2}" result="t"/>
+<feColorMatrix in="t" type="matrix" values="0 0 0 0 .35  0 0 0 0 .27  0 0 0 0 .15  0 0 0 .9 -.28"/>
+</filter>
+<filter id="mn${n}" x="0" y="0" width="100%" height="100%">
+<feTurbulence type="fractalNoise" baseFrequency=".55 .08" numOctaves="2" seed="${n % 7 + 1}" result="t"/>
+<feColorMatrix in="t" type="matrix" values="0 0 0 0 .1  0 0 0 0 .08  0 0 0 0 .06  0 0 0 1.1 -.42"/>
+</filter>
 <clipPath id="lb${n}"><rect x="20" y="26" width="48" height="100"/></clipPath>
+<clipPath id="tg${n}"><path d="M58 28h52q4 0 4 4v36l-14 20v30q0 4-4 4H58z"/></clipPath>
 </defs>
-<g>
-<path d="M58 28h52q4 0 4 4v36l-14 20v30q0 4-4 4H58z" fill="#4b4436"/>
-<path d="M58 28h52q4 0 4 4v36l-14 20v30q0 4-4 4H58z" fill="url(#cy${n})" opacity=".35"/>
-<rect x="72" y="35" width="8" height="8" rx="1.5" fill="#141210"/><rect x="86" y="35" width="8" height="8" rx="1.5" fill="#141210"/><rect x="100" y="35" width="8" height="8" rx="1.5" fill="#141210"/>
+<ellipse cx="60" cy="146" rx="42" ry="3.2" fill="#000" opacity=".28"/>
+<g clip-path="url(#tg${n})">
+<path d="M58 28h52q4 0 4 4v36l-14 20v30q0 4-4 4H58z" fill="#3a3226"/>
+<rect x="58" y="28" width="60" height="6" fill="#0e0c0a"/><rect x="58" y="116" width="60" height="9" fill="#0e0c0a"/>
+${holes(30)}${holes(119)}
+${frames}
+<path d="M58 28h52q4 0 4 4v36l-14 20v30q0 4-4 4H58z" fill="url(#cy${n})" opacity=".4"/>
+<rect x="58" y="28" width="60" height="100" filter="url(#pp${n})" opacity=".45"/>
+<path d="M58 40h56" stroke="#fff" stroke-opacity=".12" stroke-width=".6"/>
 </g>
+<path d="M58 28h52q4 0 4 4v36l-14 20v30q0 4-4 4H58z" fill="none" stroke="#000" stroke-opacity=".35" stroke-width=".8"/>
 <rect x="35" y="3" width="18" height="14" rx="2" fill="url(#mt${n})"/>
-<rect x="38" y="0" width="12" height="5" rx="1.5" fill="#2e2e2e"/>
+<rect x="38" y="0" width="12" height="5" rx="1.5" fill="url(#mt${n})"/>
+<rect x="38.5" y="0.5" width="3" height="4" rx="1" fill="#fff" opacity=".35"/>
 <rect x="20" y="15" width="48" height="12" rx="3" fill="url(#mt${n})"/>
+<g transform="translate(0 15)"><svg x="0" y="0" width="120" height="12" viewBox="0 0 120 12" overflow="visible">${ribs}</svg></g>
+<rect x="20" y="15.6" width="48" height="1.4" rx=".7" fill="#fff" opacity=".4"/>
 <rect x="20" y="125" width="48" height="12" rx="3" fill="url(#mt${n})"/>
+<rect x="20" y="125.6" width="48" height="1.2" rx=".6" fill="#fff" opacity=".3"/>
+<rect x="20" y="15" width="48" height="12" rx="3" filter="url(#mn${n})" opacity=".55"/>
+<rect x="20" y="125" width="48" height="12" rx="3" filter="url(#mn${n})" opacity=".55"/>
+<circle cx="25" cy="19" r=".7" fill="#7a3a14" opacity=".7"/><circle cx="62" cy="132" r=".9" fill="#7a3a14" opacity=".6"/><circle cx="41" cy="130" r=".5" fill="#7a3a14" opacity=".7"/>
 <rect x="36" y="136" width="16" height="6" rx="2" fill="#1a1a1a"/>
 <g clip-path="url(#lb${n})">
 <rect x="20" y="26" width="48" height="100" fill="${label.bg}"/>
 ${label.body}
 <rect x="20" y="26" width="48" height="100" fill="url(#cy${n})"/>
+<rect x="20" y="26" width="48" height="100" filter="url(#pp${n})" opacity=".6"/>
+<rect x="20" y="26" width="48" height="100" fill="url(#ag${n})"/>
+<rect x="20" y="26" width="48" height="100" fill="url(#rg${n})"/>
+${scr}
+<path d="M20 74q14 -2 28 0t20 -1" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width=".9"/>
+<path d="M20 75.2q14 -2 28 0t20 -1" fill="none" stroke="#000" stroke-opacity=".12" stroke-width=".6"/>
+<path d="M20 26h48M20 126h48" stroke="#000" stroke-opacity=".3" stroke-width="1.4"/>
 </g>
 </svg>`;
 }

@@ -378,6 +378,69 @@ export const PRESETS: Preset[] = [
     id: 'mono-soft', cat: 'bw', vi: 'Đen trắng sâu', en: 'Deep Mono',
     p: { mono: 1, contrast: 0.28, shadows: -0.12, highlights: -0.06, grain: 0.28, vignette: 0.2 },
   },
+  // ----- Thêm bộ lọc -----
+  {
+    id: 'cafe', cat: 'aesthetic', vi: 'Cà phê sữa', en: 'Café Latte',
+    p: {
+      exposure: -0.02, contrast: 0.1, saturation: -0.15, temperature: 0.18, tint: 0.04, shadows: 0.12, fade: 0.18, grain: 0.1, vignette: 0.2,
+      shadowColor: '#3a2415', shadowAmt: 0.3, highlightColor: '#f2d2a0', highlightAmt: 0.2,
+    },
+  },
+  {
+    id: 'summer', cat: 'aesthetic', vi: 'Nắng hè', en: 'Summer',
+    p: { exposure: 0.1, contrast: 0.15, saturation: 0.3, vibrance: 0.2, temperature: 0.1, highlights: -0.05, vignette: 0.1, highlightColor: '#ffe6a0', highlightAmt: 0.12 },
+  },
+  {
+    id: 'winter', cat: 'aesthetic', vi: 'Mùa đông', en: 'Winter',
+    p: {
+      exposure: 0.08, contrast: 0.08, saturation: -0.25, temperature: -0.22, tint: -0.03, fade: 0.08,
+      shadowColor: '#203a5c', shadowAmt: 0.25, highlightColor: '#e8f2ff', highlightAmt: 0.2,
+    },
+  },
+  {
+    id: 'peach', cat: 'aesthetic', vi: 'Đào hồng', en: 'Peach',
+    p: {
+      exposure: 0.12, contrast: -0.08, saturation: -0.04, vibrance: 0.1, temperature: 0.12, tint: 0.1, shadows: 0.15, fade: 0.2,
+      shadowColor: '#6a3a4a', shadowAmt: 0.15, highlightColor: '#ffd9c8', highlightAmt: 0.25,
+    },
+  },
+  {
+    id: 'sakura', cat: 'aesthetic', vi: 'Hoa anh đào', en: 'Sakura',
+    p: {
+      exposure: 0.15, contrast: -0.1, saturation: -0.08, temperature: 0.03, tint: 0.16, fade: 0.22,
+      shadowColor: '#5a3a5a', shadowAmt: 0.15, highlightColor: '#ffd6e4', highlightAmt: 0.3,
+    },
+  },
+  {
+    id: 'golden-hour', cat: 'aesthetic', vi: 'Hoàng hôn vàng', en: 'Golden Hour',
+    p: {
+      exposure: 0.05, contrast: 0.2, saturation: 0.2, temperature: 0.28, tint: 0.03, highlights: -0.1, grain: 0.12, vignette: 0.2,
+      shadowColor: '#40200a', shadowAmt: 0.22, highlightColor: '#ffc070', highlightAmt: 0.3,
+    },
+  },
+  {
+    id: 'matcha', cat: 'aesthetic', vi: 'Matcha', en: 'Matcha',
+    p: {
+      exposure: 0.06, saturation: -0.1, temperature: 0.04, tint: -0.2, fade: 0.18,
+      shadowColor: '#1e3a2a', shadowAmt: 0.25, highlightColor: '#e8f0c0', highlightAmt: 0.2,
+    },
+  },
+  {
+    id: 'kodachrome', cat: 'camera', vi: 'Kodachrome', en: 'Kodachrome',
+    p: {
+      contrast: 0.32, saturation: 0.28, temperature: 0.1, tint: 0.03, fade: 0.05, grain: 0.22, vignette: 0.2,
+      shadowColor: '#1c1a2a', shadowAmt: 0.15, highlightColor: '#ffe0b0', highlightAmt: 0.15,
+      hsl: hsl({ 0: [0, 0.2, 0], 1: [0, 0.1, 0] }),
+    },
+  },
+  {
+    id: 'tri-x', cat: 'bw', vi: 'Tri-X hạt thô', en: 'Tri-X Grain',
+    p: { mono: 1, contrast: 0.45, exposure: -0.02, shadows: -0.1, fade: 0.06, grain: 0.55, vignette: 0.3 },
+  },
+  {
+    id: 'hp5', cat: 'bw', vi: 'HP5 mềm', en: 'HP5 Soft',
+    p: { mono: 1, contrast: 0.15, shadows: 0.1, highlights: -0.05, fade: 0.14, grain: 0.38, vignette: 0.15 },
+  },
 ];
 
 /** Gộp preset (một phần thông số) lên giá trị mặc định thành Params đầy đủ. */

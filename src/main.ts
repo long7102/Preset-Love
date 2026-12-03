@@ -13,7 +13,7 @@ import { Collage } from './collage';
 import { drawStamp, stampReady } from './stamp';
 import { showSocial } from './social';
 import { extractLook } from './extract';
-import { FRAMES, FrameKind, drawBlend, drawFrame, frameSpec, fxFontsReady, loveDays } from './fx';
+import { FRAMES, FrameKind, TEXT_STYLES, TextStyle, drawBlend, drawFrame, formatDate, frameSpec, fxFontsReady } from './fx';
 import { canisterSvg } from './film';
 import { guideSeen, showGuide } from './guide';
 import { addRecent, clearRecent, listRecent } from './history';
@@ -22,7 +22,7 @@ import { addRecent, clearRecent, listRecent } from './history';
 interface UserPreset { id: string; name: string; p: Params }
 
 const state = {
-  fx: { frame: 'none' as FrameKind, caption: '', leak: 0, seed: 0, amt: 0.5, second: null as HTMLCanvasElement | null },
+  fx: { frame: 'none' as FrameKind, caption: '', date: '', tstyle: 'bottom' as TextStyle, leak: 0, seed: 0 },
   shot: false, // ảnh vừa chụp bằng camera trong app
   stampDate: new Date(),
   params: cloneParams(DEFAULTS),
@@ -123,12 +123,11 @@ const frameView = $<HTMLCanvasElement>('frameView');
 const imgbox = $('imgbox');
 
 function captionLines(): string[] {
-  const days = loveDays(localStorage.getItem('pl.love') ?? '');
-  return [state.fx.caption.trim(), days ? t('loveDays').replace('{n}', String(days)) : ''].filter(Boolean);
+  return [state.fx.caption.trim(), formatDate(state.fx.date)].filter(Boolean);
 }
 
 function blendOpts() {
-  return { leak: state.fx.leak, seed: state.fx.seed, second: state.fx.second, amt: state.fx.amt };
+  return { leak: state.fx.leak, seed: state.fx.seed };
 }
 
 function paintFx(): void {
@@ -145,7 +144,7 @@ function paintFx(): void {
   fctx.setTransform(1, 0, 0, 1, 0, 0);
   fctx.clearRect(0, 0, fw, fh);
   fctx.scale(fw / Wt, fh / Ht);
-  drawFrame(fctx, spec, iw, ih, captionLines());
+  drawFrame(fctx, spec, iw, ih, captionLines(), state.fx.tstyle);
   const bw = renderer.canvas.width;
   const bh = renderer.canvas.height;
   if (blendView.width !== bw || blendView.height !== bh) { blendView.width = bw; blendView.height = bh; }
@@ -296,7 +295,6 @@ function setSource(c: HTMLCanvasElement, record = true, keepBatch = false): void
   if (!keepBatch) {
     batch.length = 0;
     batchEl.hidden = true;
-    state.fx.second = null;
   }
   thumbCache.clear();
   thumbQueue.length = 0;
@@ -607,18 +605,27 @@ function tabFrame(): void {
   text.addEventListener('input', () => { fx.caption = text.value; void fxFontsReady().then(schedule); schedule(); });
   bodyEl.append(text);
 
+  const styles = h('div', 'cats');
+  for (const k of TEXT_STYLES) {
+    const b = h('button', 'chip' + (fx.tstyle === k ? ' active' : ''), t('ts.' + k));
+    b.addEventListener('click', () => { fx.tstyle = k; schedule(); showTab('frame'); });
+    styles.append(b);
+  }
+  bodyEl.append(styles);
+
   const row = h('label', 'date-row');
-  row.append(h('span', '', t('loveStart')));
+  row.append(h('span', '', t('dateLabel')));
   const date = h('input');
   date.type = 'date';
-  date.value = localStorage.getItem('pl.love') ?? '';
-  date.addEventListener('change', () => {
-    if (date.value) localStorage.setItem('pl.love', date.value);
-    else localStorage.removeItem('pl.love');
-    void fxFontsReady().then(schedule);
-    schedule();
-  });
+  date.value = fx.date;
+  date.addEventListener('change', () => { fx.date = date.value; void fxFontsReady().then(schedule); schedule(); showTab('frame'); });
   row.append(date);
+  if (fx.date) {
+    const clear = h('button', 'btn small', t('dateClear'));
+    clear.type = 'button';
+    clear.addEventListener('click', (e) => { e.preventDefault(); fx.date = ''; schedule(); showTab('frame'); });
+    row.append(clear);
+  }
   bodyEl.append(row);
 
   bodyEl.append(
@@ -628,21 +635,6 @@ function tabFrame(): void {
       set: (v) => { if (fx.leak === 0 && v > 0) fx.seed = Math.floor(Math.random() * 6); fx.leak = v; },
     }),
   );
-
-  if (fx.second) {
-    bodyEl.append(slider({ label: t('doubleAmt'), min: 0, max: 1, def: 0.5, get: () => fx.amt, set: (v) => { fx.amt = v; } }));
-    const rm = h('button', 'btn small', t('doubleRemove'));
-    rm.addEventListener('click', () => { fx.second = null; schedule(); showTab('frame'); });
-    const acts = h('div', 'actions');
-    acts.append(rm);
-    bodyEl.append(acts);
-  } else {
-    const add = h('button', 'btn small', t('doubleAdd'));
-    add.addEventListener('click', () => $<HTMLInputElement>('secondImg').click());
-    const acts = h('div', 'actions');
-    acts.append(add);
-    bodyEl.append(acts);
-  }
 }
 
 function tabTone(): void {
@@ -874,7 +866,7 @@ async function exportBlob(): Promise<Blob> {
   const mode = stampMode();
   const fx = state.fx;
   const lines = captionLines();
-  const hasBlend = fx.leak > 0 || (!!fx.second && fx.amt > 0);
+  const hasBlend = fx.leak > 0;
   if (!mode && fx.frame === 'none' && !lines.length && !hasBlend) return blob;
   await Promise.all([stampReady(), fxFontsReady()]);
   const bmp = await createImageBitmap(blob);
@@ -906,7 +898,7 @@ async function exportBlob(): Promise<Blob> {
     drawStamp(ctx, iw, ih, mode, state.stampDate);
     ctx.restore();
   }
-  drawFrame(ctx, spec, iw, ih, lines);
+  drawFrame(ctx, spec, iw, ih, lines, fx.tstyle);
   return new Promise((resolve, reject) => cv.toBlob((b) => (b ? resolve(b) : reject(new Error('compose'))), 'image/jpeg', 1));
 }
 
@@ -1117,26 +1109,6 @@ $<HTMLInputElement>('refImg').addEventListener('change', async (e) => {
     } else {
       toast(t('fromPhotoDone'));
     }
-  } catch {
-    toast(t('loadFail'));
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-});
-$<HTMLInputElement>('secondImg').addEventListener('change', async (e) => {
-  const input = e.target as HTMLInputElement;
-  const f = input.files?.[0];
-  input.value = '';
-  if (!f) return;
-  const url = URL.createObjectURL(f);
-  try {
-    const img = new Image();
-    img.src = url;
-    await img.decode();
-    state.fx.second = fitToCanvas(img, img.naturalWidth, img.naturalHeight);
-    if (state.fx.amt <= 0) state.fx.amt = 0.5;
-    schedule();
-    showTab('frame');
   } catch {
     toast(t('loadFail'));
   } finally {

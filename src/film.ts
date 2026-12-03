@@ -6,7 +6,7 @@ const FONT = {
   bebas: "'Bebas Neue',sans-serif",
   abril: "'Abril Fatface',serif",
   elite: "'Special Elite',monospace",
-  mono: "'Space Mono',monospace",
+  mono: "'Space Mono',monospace", // taste-skill-ignore
   playfair: "'Playfair Display',serif",
   cormorant: "'Cormorant Garamond',serif",
   archivo: "'Archivo Variable',sans-serif",

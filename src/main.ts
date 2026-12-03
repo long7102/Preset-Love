@@ -156,11 +156,13 @@ function layout(): void {
 new ResizeObserver(layout).observe(stage);
 
 // ---------- Nạp ảnh ----------
-const MAX_SIDE = 4096;
+// Giữ nguyên độ phân giải ảnh gốc; chỉ thu nhỏ khi vượt giới hạn của máy (iPhone cho tối đa ~16,7 triệu điểm ảnh/canvas)
+const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const MAX_PIXELS = IOS ? 16_777_216 : 100_000_000;
 
 function fitToCanvas(img: CanvasImageSource, w: number, hgt: number): HTMLCanvasElement {
-  const limit = Math.min(MAX_SIDE, renderer.maxTextureSize);
-  const s = Math.min(1, limit / Math.max(w, hgt));
+  const sideLimit = renderer.maxTextureSize;
+  const s = Math.min(1, sideLimit / Math.max(w, hgt), Math.sqrt(MAX_PIXELS / (w * hgt)));
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(w * s));
   c.height = Math.max(1, Math.round(hgt * s));
@@ -774,7 +776,7 @@ async function exportBlob(): Promise<Blob> {
   ctx.drawImage(bmp, 0, 0);
   bmp.close();
   drawStamp(ctx, cv.width, cv.height, mode, state.stampDate);
-  return new Promise((resolve, reject) => cv.toBlob((b) => (b ? resolve(b) : reject(new Error('stamp'))), 'image/jpeg', 0.92));
+  return new Promise((resolve, reject) => cv.toBlob((b) => (b ? resolve(b) : reject(new Error('stamp'))), 'image/jpeg', 1));
 }
 
 async function saveAll(): Promise<void> {
@@ -951,7 +953,6 @@ btnSave.addEventListener('click', (e) => {
 $('btnSaveAll').addEventListener('click', () => void saveAll());
 $('btnPreview').addEventListener('click', () => void previewSocial());
 $('btnSaveDevice').addEventListener('click', () => void saveImage());
-$('btnShare').addEventListener('click', () => void saveImage());
 
 fileIn.addEventListener('change', () => {
   const list = [...(fileIn.files ?? [])];
@@ -1035,6 +1036,12 @@ const camera = new Camera({
   presets: () => allPresets(),
   t,
   toast,
+  onVideo: async (blob, type) => {
+    const ext = type.includes('mp4') ? 'mp4' : 'webm';
+    const r = await shareOrDownload(blob, `preset-love-${Date.now()}.${ext}`, type.split(';')[0]);
+    if (r === 'shared') toast(t('saved'));
+    else if (r === 'downloaded') toast(t('downloaded'));
+  },
   onCapture: (frameCanvas, params, presetId) => {
     setSource(fitToCanvas(frameCanvas, frameCanvas.width, frameCanvas.height));
     state.shot = true;

@@ -43,7 +43,6 @@
             <button id="btnSave" class="btn primary" data-i18n="save" disabled>Lưu</button>
             <div id="saveMenu" class="menu right" hidden>
               <button id="btnSaveDevice" data-i18n="saveDevice">Lưu vào máy</button>
-              <button id="btnShare" data-i18n="shareApps">Gửi Instagram, tin nhắn…</button>
               <button id="btnPreview" data-i18n="socialPreview">Xem trước trên Instagram</button>
               <button id="btnSaveAll" hidden></button>
             </div>
@@ -121,12 +120,17 @@
           </div>
           <div class="cam-zoom" id="camZoom"></div>
           <div class="cam-count" id="camCount" hidden></div>
+          <div class="cam-rec" id="camRec" hidden></div>
           <p class="cam-msg" id="camMsg" hidden></p>
         </div>
         <div class="cam-bottom">
           <div class="cam-presets" id="camPresets"></div>
           <div class="cam-shutter">
             <button id="camShutter" data-i18n-title="camShutter" title="Chụp" disabled><i></i></button>
+          </div>
+          <div class="cam-modes">
+            <button id="camModePhoto" class="on" data-i18n="modePhoto">Ảnh</button>
+            <button id="camModeVideo" data-i18n="modeVideo">Video</button>
           </div>
         </div>
         <video id="camVideo" class="cam-video" playsinline muted autoplay></video>

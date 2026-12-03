@@ -18,6 +18,8 @@ export interface CameraHooks {
   toast: (msg: string) => void;
   /** Ảnh gốc (chưa lọc) vừa chụp, cùng bộ lọc đang chọn. */
   onCapture: (frame: HTMLCanvasElement, params: Params, presetId: string | null) => void;
+  /** Video vừa quay xong (đã áp bộ lọc). */
+  onVideo: (blob: Blob, type: string) => void;
 }
 
 const $ = <T extends HTMLElement | SVGElement>(id: string) => document.getElementById(id) as unknown as T;
@@ -46,6 +48,15 @@ export class Camera {
   private stampEl = $<HTMLElement>('camStampText');
   private gridBtn = $<HTMLElement>('camGridBtn');
   private zoomEl = $<HTMLElement>('camZoom');
+  private recEl = $<HTMLElement>('camRec');
+  private photoBtn = $<HTMLElement>('camModePhoto');
+  private videoBtn = $<HTMLElement>('camModeVideo');
+  private videoMode = false;
+  private rec: MediaRecorder | null = null;
+  private recChunks: Blob[] = [];
+  private recTimer = 0;
+  private recDiscard = false;
+  private mic: MediaStream | null = null;
   private r: Renderer | null = null;
   private stream: MediaStream | null = null;
   private facing: 'environment' | 'user' = 'environment';
@@ -64,7 +75,17 @@ export class Camera {
 
   constructor(private hooks: CameraHooks) {
     $('camClose').addEventListener('click', () => this.close());
+    const setMode = (video: boolean) => {
+      if (this.rec) return;
+      this.videoMode = video;
+      this.photoBtn.classList.toggle('on', !video);
+      this.videoBtn.classList.toggle('on', video);
+      this.shutter.dataset.mode = video ? 'video' : 'photo';
+    };
+    this.photoBtn.addEventListener('click', () => setMode(false));
+    this.videoBtn.addEventListener('click', () => setMode(true));
     $('camFlip').addEventListener('click', () => {
+      this.stopRec(false);
       this.facing = this.facing === 'environment' ? 'user' : 'environment';
       this.useWide = false;
       this.zoom = 1;
@@ -72,6 +93,7 @@ export class Camera {
     });
     this.shutter.addEventListener('click', () => this.onShutter());
     this.ratioBtn.addEventListener('click', () => {
+      if (this.rec) return;
       this.ratioIdx = (this.ratioIdx + 1) % RATIOS.length;
       this.updateTools();
     });
@@ -119,6 +141,7 @@ export class Camera {
   }
 
   close(): void {
+    this.stopRec(true);
     this.cancelCount();
     this.running = false;
     cancelAnimationFrame(this.raf);
@@ -278,6 +301,14 @@ export class Camera {
   }
 
   private onShutter(): void {
+    if (this.rec) {
+      this.stopRec(false);
+      return;
+    }
+    if (this.videoMode) {
+      void this.startRec();
+      return;
+    }
     if (this.counting) {
       this.cancelCount();
       return;
@@ -299,6 +330,61 @@ export class Camera {
         this.countEl.textContent = String(left);
       }
     }, 1000);
+  }
+
+  private async startRec(): Promise<void> {
+    if (typeof MediaRecorder === 'undefined' || typeof this.canvas.captureStream !== 'function') {
+      this.hooks.toast(this.hooks.t('videoFail'));
+      return;
+    }
+    const out = this.canvas.captureStream(30);
+    try {
+      this.mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+      this.mic.getAudioTracks().forEach((tr) => out.addTrack(tr));
+    } catch {
+      this.mic = null; // không cho dùng micro thì quay không tiếng
+    }
+    const type = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m)) ?? '';
+    let rec: MediaRecorder;
+    try {
+      rec = new MediaRecorder(out, type ? { mimeType: type, videoBitsPerSecond: 16_000_000 } : undefined);
+    } catch {
+      this.hooks.toast(this.hooks.t('videoFail'));
+      this.mic?.getTracks().forEach((tr) => tr.stop());
+      return;
+    }
+    this.recChunks = [];
+    this.recDiscard = false;
+    rec.ondataavailable = (e) => { if (e.data.size) this.recChunks.push(e.data); };
+    rec.onstop = () => {
+      this.mic?.getTracks().forEach((tr) => tr.stop());
+      this.mic = null;
+      const mime = rec.mimeType || type || 'video/mp4';
+      if (!this.recDiscard && this.recChunks.length) this.hooks.onVideo(new Blob(this.recChunks, { type: mime }), mime);
+      this.recChunks = [];
+    };
+    rec.start(500);
+    this.rec = rec;
+    this.shutter.dataset.rec = '1';
+    const t0 = Date.now();
+    const tick = () => {
+      const s = Math.floor((Date.now() - t0) / 1000);
+      this.recEl.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    };
+    tick();
+    this.recEl.hidden = false;
+    this.recTimer = window.setInterval(tick, 500);
+  }
+
+  private stopRec(discard: boolean): void {
+    if (!this.rec) return;
+    this.recDiscard = discard;
+    clearInterval(this.recTimer);
+    this.recEl.hidden = true;
+    delete this.shutter.dataset.rec;
+    const r = this.rec;
+    this.rec = null;
+    if (r.state !== 'inactive') r.stop();
   }
 
   private cancelCount(): void {

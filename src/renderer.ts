@@ -339,7 +339,7 @@ export class Renderer {
   }
 
   /** Xuất ảnh JPEG ở độ phân giải gốc. */
-  exportJpeg(p: Params, lutAmt: number, quality = 0.92): Promise<Blob> {
+  exportJpeg(p: Params, lutAmt: number, quality = 1): Promise<Blob> {
     const oldW = this.canvas.width;
     const oldH = this.canvas.height;
     this.resize(this.imgW, this.imgH);

@@ -216,17 +216,40 @@ function fitToCanvas(img: CanvasImageSource, w: number, hgt: number): HTMLCanvas
   return c;
 }
 
-async function loadFile(file: File): Promise<void> {
+/** Giải mã ảnh: thử thẻ <img> trước, không được thì dùng createImageBitmap (một số ảnh lớn/lạ chỉ mở được bằng cách này). */
+async function decodeFile(file: File): Promise<HTMLCanvasElement> {
   const url = URL.createObjectURL(file);
   try {
-    const img = new Image();
-    img.src = url;
-    await img.decode();
-    setSource(fitToCanvas(img, img.naturalWidth, img.naturalHeight));
-  } catch {
-    toast(t('loadFail'));
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      return fitToCanvas(img, img.naturalWidth, img.naturalHeight);
+    } catch (e1) {
+      console.warn('img.decode lỗi, thử createImageBitmap', e1);
+      const bmp = await createImageBitmap(file);
+      try {
+        return fitToCanvas(bmp, bmp.width, bmp.height);
+      } finally {
+        bmp.close();
+      }
+    }
   } finally {
     URL.revokeObjectURL(url);
+  }
+}
+
+function failMessage(file: File): string {
+  const heic = /hei[cf]/i.test(file.type) || /.hei[cf]$/i.test(file.name);
+  return heic ? t('loadHeic') : t('loadFail');
+}
+
+async function loadFile(file: File): Promise<void> {
+  try {
+    setSource(await decodeFile(file));
+  } catch (e) {
+    console.error('Không mở được ảnh', file.name, file.type, file.size, e);
+    toast(failMessage(file));
   }
 }
 
@@ -272,16 +295,11 @@ async function loadFiles(files: File[]): Promise<void> {
   }
   const out: HTMLCanvasElement[] = [];
   for (const f of files.slice(0, 12)) {
-    const url = URL.createObjectURL(f);
     try {
-      const img = new Image();
-      img.src = url;
-      await img.decode();
-      out.push(fitToCanvas(img, img.naturalWidth, img.naturalHeight));
-    } catch {
-      toast(t('loadFail'));
-    } finally {
-      URL.revokeObjectURL(url);
+      out.push(await decodeFile(f));
+    } catch (e) {
+      console.error('Không mở được ảnh', f.name, f.type, f.size, e);
+      toast(failMessage(f));
     }
   }
   if (!out.length) return;

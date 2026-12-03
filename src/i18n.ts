@@ -223,6 +223,7 @@ const dict: Record<string, [string, string]> = {
   saved: ['Đã mở bảng lưu ảnh', 'Share sheet opened'],
   downloaded: ['Đã tải ảnh về máy', 'Image downloaded'],
   saveFail: ['Không lưu được ảnh', 'Could not save the image'],
+  loadHeic: ['Máy này chưa đọc được ảnh HEIC. Hãy chọn ảnh JPG/PNG, hoặc mở bằng Safari trên iPhone.', 'This device cannot read HEIC photos. Choose a JPG/PNG, or open in Safari on iPhone.'],
   loadFail: ['Không mở được ảnh này', 'Could not open this image'],
   noWebgl: ['Trình duyệt này không hỗ trợ WebGL2. Hãy thử Safari/Chrome mới hơn.', 'This browser does not support WebGL2. Try a newer Safari/Chrome.'],
 };

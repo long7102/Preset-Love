@@ -1,6 +1,6 @@
 // Service worker: lưu cache để app mở được khi không có mạng.
 // Chiến lược: trả bản cache ngay, đồng thời tải bản mới ở nền (stale-while-revalidate).
-const CACHE = 'preset-love-v1';
+const CACHE = 'preset-love-v2';
 const SHELL = ['./', './manifest.webmanifest', './icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {

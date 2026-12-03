@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
-    <meta name="theme-color" content="#121018" />
-    <meta name="description" content="Preset Love - chỉnh màu ảnh với preset phim, aesthetic và đen trắng." />
+    <meta name="theme-color" content="#161616" />
+    <meta name="description" content="Preset Love - chỉnh màu ảnh với preset phim, máy ảnh và đen trắng." />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Preset Love" />
@@ -17,17 +17,19 @@
   <body>
     <div id="app">
       <header class="top">
-        <div class="brand"><span class="heart">♥</span><b>Preset Love</b></div>
+        <div class="brand">
+          <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-8-5-8-11.2A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.8C20 16 12 21 12 21z" /></svg>
+          <b>Preset Love</b>
+        </div>
         <div class="top-actions">
-          <button id="btnLang" class="chip" aria-label="Language">VI</button>
-          <button id="btnOpen" class="btn" data-i18n="open">Mở ảnh</button>
+          <button id="btnLang" class="link" aria-label="Language">VI</button>
+          <button id="btnOpen" class="link" data-i18n="open">Mở ảnh</button>
           <button id="btnSave" class="btn primary" data-i18n="save" disabled>Lưu</button>
         </div>
       </header>
 
       <main class="stage" id="stage">
         <div class="empty" id="empty">
-          <div class="empty-heart">♥</div>
           <h1 data-i18n="chooseTitle">Chọn một tấm ảnh để bắt đầu</h1>
           <p data-i18n="chooseHint"></p>
           <div class="empty-actions">
@@ -35,15 +37,35 @@
             <button id="btnSample" class="btn big" data-i18n="sample">Dùng ảnh mẫu</button>
           </div>
         </div>
-        <canvas id="view" hidden></canvas>
-        <div class="stage-tools" id="stageTools" hidden>
-          <button id="btnCompare" class="tool" data-i18n-title="compare" title="Giữ để xem ảnh gốc">◐</button>
-          <button id="btnPick" class="tool" data-i18n-title="pick" title="Chấm màu">⌖</button>
-          <button id="btnReset" class="tool" data-i18n-title="reset" title="Đặt lại">↺</button>
+        <div class="frame" id="frame" hidden>
+          <canvas id="view"></canvas>
+          <div class="split" id="split" hidden>
+            <span class="tagL" data-i18n="before">Gốc</span>
+            <span class="tagR" data-i18n="after">Đã chỉnh</span>
+            <i class="grip"></i>
+          </div>
         </div>
       </main>
 
-      <section class="panel disabled" id="panel">
+      <div class="bar" id="bar" hidden>
+        <div class="bar-tools">
+          <button id="btnCompare" class="tool" data-i18n-title="compare" title="So sánh">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="1" /><path d="M12 5v14" /><path d="M3.5 5H12v14H3.5z" class="fill" /></svg>
+            <span data-i18n="compareShort">So sánh</span>
+          </button>
+          <button id="btnPick" class="tool" data-i18n-title="pick" title="Chấm màu">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5l4 4L9 19H5v-4z" /><path d="M13 7l4 4" /></svg>
+            <span data-i18n="pickShort">Chấm màu</span>
+          </button>
+          <button id="btnReset" class="tool" data-i18n-title="reset" title="Đặt lại">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5" /><path d="M4.5 4.5v4h4" /></svg>
+            <span data-i18n="reset">Đặt lại</span>
+          </button>
+        </div>
+        <span class="bar-info" id="info"></span>
+      </div>
+
+      <section class="panel" id="panel" hidden>
         <nav class="tabs" id="tabs"></nav>
         <div class="tabbody" id="tabbody"></div>
       </section>

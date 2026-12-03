@@ -18,7 +18,8 @@ const state = {
   intensity: 1,
   hasLut: false,
   lutAmt: 1,
-  bypass: false,
+  compare: false,
+  split: 0.5,
   pickMode: false,
   loaded: false,
   tab: 'presets',
@@ -52,8 +53,12 @@ function saveUserPresets(): void {
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const stage = $('stage');
 const view = $<HTMLCanvasElement>('view');
+const frame = $('frame');
+const splitEl = $('split');
 const emptyEl = $('empty');
-const tools = $('stageTools');
+const bar = $('bar');
+const infoEl = $('info');
+const btnCompare = $('btnCompare');
 const panel = $('panel');
 const tabsEl = $('tabs');
 const bodyEl = $('tabbody');
@@ -93,7 +98,7 @@ try {
 let raf = 0;
 function render(): void {
   if (!state.loaded) return;
-  renderer.draw(state.params, { bypass: state.bypass, lutAmt: state.hasLut ? state.lutAmt : 0 });
+  renderer.draw(state.params, { split: state.compare ? state.split : 0, lutAmt: state.hasLut ? state.lutAmt : 0 });
 }
 function schedule(): void {
   if (raf) return;
@@ -105,7 +110,7 @@ function schedule(): void {
 
 function layout(): void {
   if (!state.loaded) return;
-  const pad = 10;
+  const pad = 0;
   const bw = stage.clientWidth - pad * 2;
   const bh = stage.clientHeight - pad * 2;
   if (bw <= 0 || bh <= 0) return;
@@ -113,8 +118,8 @@ function layout(): void {
   let w = bw;
   let hh = w / ar;
   if (hh > bh) { hh = bh; w = hh * ar; }
-  view.style.width = `${Math.floor(w)}px`;
-  view.style.height = `${Math.floor(hh)}px`;
+  frame.style.width = `${Math.floor(w)}px`;
+  frame.style.height = `${Math.floor(hh)}px`;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   let pw = Math.round(w * dpr);
   let ph = Math.round(hh * dpr);
@@ -219,9 +224,11 @@ function setSource(c: HTMLCanvasElement): void {
   thumbR.resize(small.width, small.height);
 
   emptyEl.hidden = true;
-  view.hidden = false;
-  tools.hidden = false;
-  panel.classList.remove('disabled');
+  frame.hidden = false;
+  bar.hidden = false;
+  infoEl.textContent = `${c.width} × ${c.height}`;
+  panel.hidden = false;
+  $('app').classList.add('loaded');
   btnSave.disabled = false;
   layout();
   showTab(state.tab);
@@ -251,9 +258,12 @@ function applyPreset(id: string | null): void {
 function paintThumb(cv: HTMLCanvasElement, p: Params): void {
   thumbR.draw(p, {});
   const s = thumbR.canvas;
-  const side = Math.min(s.width, s.height);
+  const ar = cv.width / cv.height; // khung phim 3:2
+  let sw = s.width;
+  let sh = sw / ar;
+  if (sh > s.height) { sh = s.height; sw = sh * ar; }
   const ctx = cv.getContext('2d')!;
-  ctx.drawImage(s, (s.width - side) / 2, (s.height - side) / 2, side, side, 0, 0, cv.width, cv.height);
+  ctx.drawImage(s, (s.width - sw) / 2, (s.height - sh) / 2, sw, sh, 0, 0, cv.width, cv.height);
 }
 
 // ---------- Thành phần UI ----------
@@ -270,15 +280,27 @@ function slider(opts: {
   input.min = String(Math.round(opts.min * 100));
   input.max = String(Math.round(opts.max * 100));
   input.step = '1';
+  // Phần đã chỉnh được tô từ điểm 0 (hoặc từ đầu thanh nếu không có giá trị âm).
+  const paintTrack = () => {
+    const lo = Number(input.min);
+    const hi = Number(input.max);
+    const zero = lo < 0 ? (0 - lo) / (hi - lo) : 0;
+    const cur = (Number(input.value) - lo) / (hi - lo);
+    const a = Math.min(zero, cur) * 100;
+    const b = Math.max(zero, cur) * 100;
+    input.style.setProperty('--track', `linear-gradient(to right, var(--line) ${a}%, var(--ink) ${a}%, var(--ink) ${b}%, var(--line) ${b}%)`); // taste-skill-ignore: hard-stop fill of the slider track (data, not decoration)
+  };
   const sync = () => {
     const v = Math.round(opts.get() * 100);
     input.value = String(v);
     out.textContent = String(v);
+    paintTrack();
   };
   sync();
   input.addEventListener('input', () => {
     opts.set(Number(input.value) / 100);
     out.textContent = input.value;
+    paintTrack();
     schedule();
   });
   out.addEventListener('click', () => {
@@ -319,7 +341,7 @@ async function copyText(text: string): Promise<void> {
 }
 
 // ---------- Các tab ----------
-const TABS = ['presets', 'light', 'color', 'hsl', 'tone', 'fx', 'palette'];
+const TABS = ['presets', 'light', 'color', 'hsl', 'tone', 'palette'];
 
 function buildTabs(): void {
   tabsEl.textContent = '';
@@ -337,7 +359,7 @@ function showTab(id: string): void {
   bodyEl.scrollTop = 0;
   if (!state.loaded) return;
   const builders: Record<string, () => void> = {
-    presets: tabPresets, light: tabLight, color: tabColor, hsl: tabHsl, tone: tabTone, fx: tabFx, palette: tabPalette,
+    presets: tabPresets, light: tabLight, color: tabColor, hsl: tabHsl, tone: tabTone, palette: tabPalette,
   };
   builders[id]();
 }
@@ -348,10 +370,6 @@ function tabLight(): void {
 function tabColor(): void {
   bodyEl.append(...ctlSliders(COLOR));
 }
-function tabFx(): void {
-  bodyEl.append(...ctlSliders(FX));
-}
-
 function tabHsl(): void {
   const bands = h('div', 'bands');
   BAND_COLORS.forEach((col, i) => {
@@ -393,6 +411,7 @@ function tabTone(): void {
       get: () => state.params.balance, set: (v) => { state.params.balance = v; },
     }),
   );
+  bodyEl.append(h('div', 'subtitle', t('fxTitle')), ...ctlSliders(FX));
 }
 
 function tabPalette(): void {
@@ -449,7 +468,8 @@ function fillThumbs(): void {
   const none = h('button', 'thumb' + (state.activePreset === null ? ' active' : ''));
   none.dataset.id = '';
   const nc = h('canvas');
-  nc.width = nc.height = 120;
+  nc.width = 216;
+  nc.height = 144;
   none.append(nc, h('span', '', t('none')));
   paintThumb(nc, DEFAULTS);
   none.addEventListener('click', () => applyPreset(null));
@@ -461,7 +481,8 @@ function fillThumbs(): void {
     const b = h('button', 'thumb' + (pr.id === state.activePreset ? ' active' : ''));
     b.dataset.id = pr.id;
     const cv = h('canvas');
-    cv.width = cv.height = 120;
+    cv.width = 216;
+    cv.height = 144;
     b.append(cv, h('span', '', pr.name));
     paintThumb(cv, pr.p);
     b.addEventListener('click', () => applyPreset(pr.id));
@@ -641,18 +662,37 @@ $('btnReset').addEventListener('click', () => {
   toast(t('resetDone'));
 });
 
-// Giữ để xem ảnh gốc
-function holdCompare(el: HTMLElement): void {
-  const on = (e: Event) => { if (state.pickMode && e.currentTarget === view) return; state.bypass = true; schedule(); };
-  const off = () => { if (!state.bypass) return; state.bypass = false; schedule(); };
-  el.addEventListener('pointerdown', on);
-  el.addEventListener('pointerup', off);
-  el.addEventListener('pointerleave', off);
-  el.addEventListener('pointercancel', off);
-  el.addEventListener('contextmenu', (e) => e.preventDefault());
+// So sánh trước/sau: kéo thanh dọc trên ảnh, bên trái là ảnh gốc
+function setSplit(x: number): void {
+  state.split = Math.max(0.02, Math.min(0.98, x));
+  splitEl.style.setProperty('--x', String(state.split));
+  schedule();
 }
-holdCompare($('btnCompare'));
-holdCompare(view);
+btnCompare.addEventListener('click', () => {
+  state.compare = !state.compare;
+  btnCompare.classList.toggle('on', state.compare);
+  splitEl.hidden = !state.compare;
+  splitEl.style.setProperty('--x', String(state.split));
+  schedule();
+});
+const grip = splitEl.querySelector<HTMLElement>('.grip')!;
+let dragging = false;
+const moveTo = (clientX: number) => {
+  const r = frame.getBoundingClientRect();
+  setSplit((clientX - r.left) / r.width);
+};
+grip.addEventListener('pointerdown', (e) => {
+  dragging = true;
+  grip.setPointerCapture(e.pointerId);
+  moveTo(e.clientX);
+});
+grip.addEventListener('pointermove', (e) => { if (dragging) moveTo(e.clientX); });
+grip.addEventListener('pointerup', () => { dragging = false; });
+grip.addEventListener('pointercancel', () => { dragging = false; });
+// Chạm vào bất kỳ chỗ nào trên ảnh khi đang so sánh cũng đưa thanh tới đó
+view.addEventListener('pointerdown', (e) => {
+  if (state.compare && !state.pickMode) moveTo(e.clientX);
+});
 
 // Chấm màu
 btnPick.addEventListener('click', () => {
@@ -681,6 +721,7 @@ function applyLang(): void {
     el.title = t(el.dataset.i18nTitle!);
     el.setAttribute('aria-label', el.title);
   });
+  document.title = 'Preset Love';
   $('btnLang').textContent = getLang().toUpperCase();
   showTab(state.tab);
 }

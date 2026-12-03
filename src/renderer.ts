@@ -19,6 +19,7 @@ out vec4 outColor;
 uniform sampler2D uTex;
 uniform sampler2D uLut;
 uniform bool uBypass;
+uniform float uSplit;
 uniform float uExposure, uContrast, uHighlights, uShadows, uFade;
 uniform float uTemp, uTint, uSat, uVib, uMono;
 uniform float uSAmt, uHAmt, uBal, uVig, uGrain;
@@ -108,7 +109,7 @@ float hash(vec2 p) {
 
 void main() {
   vec3 src = texture(uTex, vUv).rgb;
-  if (uBypass) { outColor = vec4(src, 1.0); return; }
+  if (uBypass || vUv.x < uSplit) { outColor = vec4(src, 1.0); return; }
   vec3 c = src;
 
   // Ánh sáng
@@ -156,7 +157,7 @@ void main() {
 }`;
 
 const UNIFORMS = [
-  'uTex', 'uLut', 'uBypass', 'uExposure', 'uContrast', 'uHighlights', 'uShadows', 'uFade',
+  'uTex', 'uLut', 'uBypass', 'uSplit', 'uExposure', 'uContrast', 'uHighlights', 'uShadows', 'uFade',
   'uTemp', 'uTint', 'uSat', 'uVib', 'uMono', 'uSAmt', 'uHAmt', 'uBal', 'uVig', 'uGrain',
   'uLutAmt', 'uLutN', 'uAspect', 'uSCol', 'uHCol', 'uHsl',
 ];
@@ -168,6 +169,8 @@ function hexToRgb(hex: string): [number, number, number] {
 
 export interface DrawOpts {
   bypass?: boolean;
+  /** 0..1: phần bên trái của ảnh hiện bản gốc (so sánh trước/sau). 0 = tắt. */
+  split?: number;
   lutAmt?: number;
 }
 
@@ -267,6 +270,7 @@ export class Renderer {
     gl.uniform1i(L.uLut, 1);
 
     gl.uniform1i(L.uBypass, o.bypass ? 1 : 0);
+    gl.uniform1f(L.uSplit, o.split ?? 0);
     gl.uniform1f(L.uExposure, p.exposure);
     gl.uniform1f(L.uContrast, p.contrast);
     gl.uniform1f(L.uHighlights, p.highlights);

@@ -4,7 +4,8 @@
 Ảnh được xử lý hoàn toàn trên máy, không tải lên server nào.
 
 ## Tính năng
-- 17 preset có sẵn: **Phim** (Kodak Gold, Portra, Fuji…), **Aesthetic** (Pastel, Hoàng hôn…), **Đen trắng & điện ảnh** (Noir, Teal & Orange…)
+- 31 preset có sẵn: **Phim** (Kodak Gold, Portra…), **Máy ảnh** (Leica, Fuji Classic Chrome/Velvia/Acros, Sony S-Cinetone, Canon, Hasselblad, Nikon, Ricoh GR, Contax T2…), **Aesthetic** (Pastel, Hoàng hôn…), **Đen trắng & điện ảnh** (Noir, Teal & Orange…)
+  - Preset theo máy ảnh chỉ lấy cảm hứng từ "màu" đặc trưng của từng dòng máy, không phải bản sao chính xác.
 - Chỉnh tay: ánh sáng, nhiệt độ màu, bão hòa, **HSL 8 dải màu**, tông màu vùng sáng/tối, tối viền, hạt phim
 - Bộ chọn màu, chấm màu trực tiếp từ ảnh, bảng màu chủ đạo của ảnh
 - Lưu preset riêng, xuất/nhập preset (file JSON), nhập LUT `.cube`

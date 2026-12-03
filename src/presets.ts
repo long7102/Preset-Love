@@ -1,6 +1,6 @@
 import { DEFAULTS, Params, cloneParams } from './params';
 
-export type Category = 'film' | 'aesthetic' | 'bw';
+export type Category = 'film' | 'camera' | 'aesthetic' | 'bw';
 
 export interface Preset {
   id: string;
@@ -140,6 +140,101 @@ export const PRESETS: Preset[] = [
     p: {
       exposure: -0.15, contrast: 0.25, temperature: -0.25, saturation: -0.1, vignette: 0.45, grain: 0.15,
       shadowColor: '#0a2a5c', shadowAmt: 0.45, highlightColor: '#ffb86b', highlightAmt: 0.2,
+    },
+  },
+  // ----- Theo dòng máy ảnh (lấy cảm hứng từ "màu" đặc trưng, không phải bản sao chính xác) -----
+  {
+    id: 'leica-m', cat: 'camera', vi: 'Leica M', en: 'Leica M',
+    p: {
+      contrast: 0.25, saturation: -0.08, shadows: -0.12, highlights: -0.08, temperature: 0.06, vignette: 0.2, grain: 0.1,
+      shadowColor: '#2b3a4a', shadowAmt: 0.15, highlightColor: '#ffe3b8', highlightAmt: 0.1,
+      hsl: hsl({ 0: [0, 0.05, -0.05], 5: [0, -0.1, -0.08] }),
+    },
+  },
+  {
+    id: 'leica-mono', cat: 'camera', vi: 'Leica Monochrom', en: 'Leica Monochrom',
+    p: { mono: 1, contrast: 0.35, shadows: -0.15, highlights: 0.05, grain: 0.25, vignette: 0.25 },
+  },
+  {
+    id: 'fuji-classic-chrome', cat: 'camera', vi: 'Fuji Classic Chrome', en: 'Fuji Classic Chrome',
+    p: {
+      contrast: 0.22, saturation: -0.25, shadows: -0.05, highlights: -0.1, fade: 0.08, temperature: 0.03,
+      shadowColor: '#1f4a5e', shadowAmt: 0.2, highlightColor: '#f3dfb0', highlightAmt: 0.12,
+      hsl: hsl({ 5: [0, 0.05, -0.1], 3: [0, -0.2, -0.05], 1: [0, -0.1, 0] }),
+    },
+  },
+  {
+    id: 'fuji-velvia', cat: 'camera', vi: 'Fuji Velvia', en: 'Fuji Velvia',
+    p: {
+      contrast: 0.2, saturation: 0.35, vibrance: 0.1, shadows: -0.05,
+      hsl: hsl({ 3: [0, 0.2, -0.05], 5: [0, 0.2, -0.08], 0: [0, 0.1, 0] }),
+    },
+  },
+  {
+    id: 'fuji-classic-neg', cat: 'camera', vi: 'Fuji Classic Neg.', en: 'Fuji Classic Neg.',
+    p: {
+      contrast: 0.2, saturation: 0.1, fade: 0.15, tint: -0.05, temperature: 0.05,
+      shadowColor: '#0f6b66', shadowAmt: 0.35, highlightColor: '#ffb37a', highlightAmt: 0.25, grain: 0.2, vignette: 0.15,
+    },
+  },
+  {
+    id: 'fuji-eterna', cat: 'camera', vi: 'Fuji Eterna', en: 'Fuji Eterna',
+    p: {
+      contrast: -0.12, saturation: -0.22, fade: 0.2, highlights: -0.15, shadows: 0.12,
+      shadowColor: '#1d5a6b', shadowAmt: 0.25, highlightColor: '#ffe6c4', highlightAmt: 0.1,
+    },
+  },
+  {
+    id: 'fuji-acros', cat: 'camera', vi: 'Fuji Acros', en: 'Fuji Acros',
+    p: { mono: 1, contrast: 0.3, shadows: -0.1, highlights: -0.05, grain: 0.3, vignette: 0.15, hsl: hsl({ 5: [0, 0, -0.15] }) },
+  },
+  {
+    id: 'sony-cinetone', cat: 'camera', vi: 'Sony S-Cinetone', en: 'Sony S-Cinetone',
+    p: {
+      contrast: 0.08, saturation: -0.05, vibrance: 0.15, highlights: -0.22, shadows: 0.1, temperature: 0.05, fade: 0.06,
+      hsl: hsl({ 1: [0, 0.08, 0.08], 0: [0, 0.05, 0.03] }),
+    },
+  },
+  {
+    id: 'canon-warm', cat: 'camera', vi: 'Canon ấm da', en: 'Canon Warm Skin',
+    p: {
+      temperature: 0.18, tint: 0.02, saturation: 0.1, contrast: 0.06, exposure: 0.05, highlights: -0.1,
+      hsl: hsl({ 0: [0, 0.12, 0.05], 1: [-0.05, 0.12, 0.08], 5: [0, 0.08, 0] }),
+    },
+  },
+  {
+    id: 'hasselblad', cat: 'camera', vi: 'Hasselblad Natural', en: 'Hasselblad Natural',
+    p: {
+      contrast: 0.1, saturation: -0.02, highlights: -0.18, shadows: 0.12, vibrance: 0.1, temperature: 0.02,
+      hsl: hsl({ 3: [0, -0.05, 0], 1: [0, 0.05, 0.04] }),
+    },
+  },
+  {
+    id: 'nikon-warm', cat: 'camera', vi: 'Nikon vàng ấm', en: 'Nikon Warm',
+    p: {
+      temperature: 0.22, tint: 0.04, contrast: 0.12, saturation: 0.08,
+      highlightColor: '#ffd37a', highlightAmt: 0.18, hsl: hsl({ 2: [0.05, 0.15, 0.03] }),
+    },
+  },
+  {
+    id: 'ricoh-gr', cat: 'camera', vi: 'Ricoh GR Positive', en: 'Ricoh GR Positive',
+    p: {
+      contrast: 0.35, saturation: 0.2, shadows: -0.15, highlights: -0.05, grain: 0.15, vignette: 0.1, temperature: -0.03,
+      hsl: hsl({ 5: [0, 0.2, -0.1], 0: [0, 0.1, -0.05] }),
+    },
+  },
+  {
+    id: 'contax-t2', cat: 'camera', vi: 'Contax T2', en: 'Contax T2',
+    p: {
+      temperature: 0.12, contrast: 0.18, saturation: 0.05, fade: 0.1, vignette: 0.28, grain: 0.18, shadows: -0.08,
+      shadowColor: '#2c4a3a', shadowAmt: 0.18, highlightColor: '#ffcf94', highlightAmt: 0.15,
+    },
+  },
+  {
+    id: 'disposable', cat: 'camera', vi: 'Máy ảnh dùng một lần', en: 'Disposable Camera',
+    p: {
+      exposure: 0.1, contrast: 0.28, saturation: 0.12, temperature: 0.1, tint: -0.06, fade: 0.1, vignette: 0.4, grain: 0.4,
+      highlights: 0.12, shadowColor: '#17604f', shadowAmt: 0.2, highlightColor: '#ffd9a0', highlightAmt: 0.15,
     },
   },
 ];

@@ -24,6 +24,7 @@ const dict: Record<string, [string, string]> = {
 
   'cat.all': ['Tất cả', 'All'],
   'cat.film': ['Phim', 'Film'],
+  'cat.camera': ['Máy ảnh', 'Cameras'],
   'cat.aesthetic': ['Aesthetic', 'Aesthetic'],
   'cat.bw': ['Đen trắng & điện ảnh', 'B&W & cinema'],
   'cat.mine': ['Của tôi', 'Mine'],

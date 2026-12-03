@@ -483,7 +483,7 @@ function fillThumbs(): void {
 
 function tabPresets(): void {
   const cats = h('div', 'cats');
-  for (const c of ['all', 'film', 'aesthetic', 'bw', 'mine']) {
+  for (const c of ['all', 'film', 'camera', 'aesthetic', 'bw', 'mine']) {
     const b = h('button', 'chip' + (state.cat === c ? ' active' : ''), t('cat.' + c));
     b.addEventListener('click', () => { state.cat = c; showTab('presets'); });
     cats.append(b);

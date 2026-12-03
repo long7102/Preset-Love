@@ -9,6 +9,7 @@ import { parseCube } from './lut';
 import { extractPalette } from './palette';
 import { getLang, setLang, t } from './i18n';
 import { Camera } from './camera';
+import { addRecent, listRecent } from './history';
 
 // ---------- Trạng thái ----------
 interface UserPreset { id: string; name: string; p: Params }
@@ -159,7 +160,8 @@ async function loadFile(file: File): Promise<void> {
   }
 }
 
-function setSource(c: HTMLCanvasElement): void {
+function setSource(c: HTMLCanvasElement, record = true): void {
+  if (record) void addRecent(c);
   renderer.setImage(c);
   state.loaded = true;
   state.params = cloneParams(DEFAULTS);
@@ -208,7 +210,7 @@ function applyPreset(id: string | null): void {
     state.params = mixParams(DEFAULTS, found.p, state.intensity);
   }
   schedule();
-  document.querySelectorAll<HTMLElement>('.thumb').forEach((el) => el.classList.toggle('active', el.dataset.id === (id ?? '')));
+  document.querySelectorAll<HTMLElement>('.thumb, .film').forEach((el) => el.classList.toggle('active', el.dataset.id === (id ?? '')));
 }
 
 function paintThumb(cv: HTMLCanvasElement, p: Params): void {
@@ -455,11 +457,39 @@ function tabPalette(): void {
   bodyEl.append(acts);
 }
 
+// Màu nhãn ống phim cho nhóm Phim
+const FILM_LOOK: Record<string, { bg: string; fg: string; band: string; sub: string }> = {
+  'kodak-gold': { bg: '#f2b705', fg: '#7a1f10', band: '#c8321f', sub: 'ISO 200' },
+  portra: { bg: '#e9d9bd', fg: '#3b3a36', band: '#c0603a', sub: 'ISO 400' },
+  'fuji-400h': { bg: '#2f6b4f', fg: '#f1ede2', band: '#7bc4a4', sub: 'ISO 400' },
+  superia: { bg: '#1f5fa8', fg: '#ffffff', band: '#e24a3b', sub: 'ISO 400' },
+  cinestill: { bg: '#20222a', fg: '#ff7a4d', band: '#3aa6d8', sub: 'ISO 800T' },
+  polaroid: { bg: '#f1efe8', fg: '#222222', band: '#3d7fd8', sub: 'ISO 600' },
+  sepia: { bg: '#8a6b45', fg: '#f1e4c9', band: '#c9a66b', sub: 'ISO 100' },
+};
+
+function canister(id: string, name: string, active: boolean): HTMLElement {
+  const look = FILM_LOOK[id] ?? { bg: '#3a3a3a', fg: '#f1ede2', band: '#8d8a82', sub: '' };
+  const b = h('button', 'film' + (active ? ' active' : ''));
+  b.dataset.id = id;
+  b.style.setProperty('--bg', look.bg);
+  b.style.setProperty('--fg', look.fg);
+  b.style.setProperty('--band', look.band);
+  const label = h('span', 'label');
+  label.append(h('i', 'stripe'), h('b', '', id ? name : ''), h('em', '', look.sub));
+  const can = h('span', 'can');
+  can.append(h('i', 'cap'), label, h('i', 'base'));
+  b.append(h('span', 'leader'), can, h('span', 'fname', name));
+  return b;
+}
+
 let thumbsEl: HTMLElement | null = null;
 
 function fillThumbs(): void {
   if (!thumbsEl) return;
   thumbsEl.textContent = '';
+  const cans = state.cat === 'film';
+  thumbsEl.classList.toggle('films', cans);
   const none = h('button', 'thumb' + (state.activePreset === null ? ' active' : ''));
   none.dataset.id = '';
   const nc = h('canvas');
@@ -467,11 +497,21 @@ function fillThumbs(): void {
   none.append(nc, h('span', '', t('none')));
   paintThumb(nc, DEFAULTS);
   none.addEventListener('click', () => applyPreset(null));
-  if (state.cat === 'all') thumbsEl.append(none);
+  if (cans) {
+    const c0 = canister('', t('none'), state.activePreset === null);
+    c0.addEventListener('click', () => applyPreset(null));
+    thumbsEl.append(c0);
+  } else if (state.cat === 'all') thumbsEl.append(none);
 
   const list = allPresets().filter((x) => state.cat === 'all' || x.cat === state.cat);
   if (state.cat === 'mine' && list.length === 0) thumbsEl.append(h('p', 'hint', t('noMine')));
   for (const pr of list) {
+    if (cans) {
+      const c = canister(pr.id, pr.name, pr.id === state.activePreset);
+      c.addEventListener('click', () => applyPreset(pr.id));
+      thumbsEl.append(c);
+      continue;
+    }
     const b = h('button', 'thumb' + (pr.id === state.activePreset ? ' active' : ''));
     b.dataset.id = pr.id;
     const cv = h('canvas');
@@ -628,11 +668,54 @@ async function importLut(file: File): Promise<void> {
 }
 
 // ---------- Sự kiện ----------
-// Nút + gom Chọn ảnh và Chụp ảnh vào một menu nhỏ
+// Menu nút + và ảnh gần đây
 const addMenu = $('addMenu');
-const closeMenu = () => { addMenu.hidden = true; };
-$('btnAdd').addEventListener('click', (e) => { e.stopPropagation(); addMenu.hidden = !addMenu.hidden; });
-document.addEventListener('click', closeMenu);
+const recentMenu = $('recentMenu');
+const closeMenus = () => { addMenu.hidden = true; recentMenu.hidden = true; };
+$('btnAdd').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const open = addMenu.hidden;
+  closeMenus();
+  addMenu.hidden = !open;
+});
+$('btnRecent').addEventListener('click', async (e) => {
+  e.stopPropagation();
+  const open = recentMenu.hidden;
+  closeMenus();
+  if (!open) return;
+  const items = await listRecent();
+  recentMenu.textContent = '';
+  if (!items.length) {
+    recentMenu.append(h('p', 'hint', t('noRecent')));
+  } else {
+    const grid = h('div', 'recent-grid');
+    for (const it of items) {
+      const b = h('button', 'recent-item');
+      const img = h('img');
+      img.src = it.thumb;
+      img.alt = '';
+      b.append(img);
+      b.addEventListener('click', async () => {
+        closeMenus();
+        const url = URL.createObjectURL(it.blob);
+        try {
+          const im = new Image();
+          im.src = url;
+          await im.decode();
+          setSource(fitToCanvas(im, im.naturalWidth, im.naturalHeight), false);
+        } catch {
+          toast(t('loadFail'));
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+      });
+      grid.append(b);
+    }
+    recentMenu.append(grid);
+  }
+  recentMenu.hidden = false;
+});
+document.addEventListener('click', closeMenus);
 $('btnOpen').addEventListener('click', () => fileIn.click());
 $('btnChoose').addEventListener('click', () => fileIn.click());
 btnSave.addEventListener('click', saveImage);

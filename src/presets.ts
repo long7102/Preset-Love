@@ -237,6 +237,43 @@ export const PRESETS: Preset[] = [
       highlights: 0.12, shadowColor: '#17604f', shadowAmt: 0.2, highlightColor: '#ffd9a0', highlightAmt: 0.15,
     },
   },
+
+  // ----- Kiểu máy ảnh số/ứng dụng chụp (lấy cảm hứng từ Dazz, Halide...) -----
+  {
+    id: 'ccd-2000', cat: 'camera', vi: 'CCD đời 2000', en: 'CCD 2000s',
+    p: {
+      exposure: 0.08, contrast: 0.22, saturation: 0.2, temperature: -0.06, tint: -0.04, highlights: 0.1, fade: 0.06, grain: 0.22, vignette: 0.15,
+      shadowColor: '#1d4a7a', shadowAmt: 0.22, highlightColor: '#fff0c8', highlightAmt: 0.15,
+      hsl: hsl({ 5: [0.03, 0.2, 0], 0: [0, 0.12, 0] }),
+    },
+  },
+  {
+    id: 'digicam-flash', cat: 'camera', vi: 'Máy số bật đèn flash', en: 'Digicam Flash',
+    p: {
+      exposure: 0.18, contrast: 0.32, saturation: 0.1, temperature: 0.05, highlights: 0.2, shadows: -0.2, grain: 0.3, vignette: 0.3,
+      shadowColor: '#10303a', shadowAmt: 0.25,
+    },
+  },
+  {
+    id: 'instax', cat: 'camera', vi: 'Instax mini', en: 'Instax Mini',
+    p: {
+      exposure: 0.1, contrast: -0.05, saturation: 0.12, temperature: 0.08, tint: 0.06, fade: 0.2, highlights: -0.1, shadows: 0.15, vignette: 0.18, grain: 0.12,
+      shadowColor: '#4a3a6a', shadowAmt: 0.15, highlightColor: '#ffe3d0', highlightAmt: 0.2,
+      hsl: hsl({ 7: [0, 0.15, 0.05], 3: [0.03, -0.1, 0] }),
+    },
+  },
+  {
+    id: 'natural-raw', cat: 'camera', vi: 'Tự nhiên (RAW)', en: 'Natural (RAW)',
+    p: { contrast: 0.08, highlights: -0.15, shadows: 0.15, vibrance: 0.12, saturation: -0.03 },
+  },
+  {
+    id: 'rich-contrast', cat: 'camera', vi: 'Tương phản đậm', en: 'Rich Contrast',
+    p: { contrast: 0.3, saturation: 0.12, shadows: -0.2, highlights: -0.08, vibrance: 0.1, vignette: 0.12 },
+  },
+  {
+    id: 'mono-soft', cat: 'bw', vi: 'Đen trắng sâu', en: 'Deep Mono',
+    p: { mono: 1, contrast: 0.28, shadows: -0.12, highlights: -0.06, grain: 0.28, vignette: 0.2 },
+  },
 ];
 
 /** Gộp preset (một phần thông số) lên giá trị mặc định thành Params đầy đủ. */

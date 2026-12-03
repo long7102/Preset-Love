@@ -3,6 +3,8 @@ export type Lang = 'vi' | 'en';
 // [tiếng Việt, English]
 // Nguyên tắc: dùng từ người dùng bình thường hiểu được, tránh thuật ngữ nhiếp ảnh (HSL, tông, cường độ...).
 const dict: Record<string, [string, string]> = {
+  recent: ['Ảnh gần đây', 'Recent photos'],
+  noRecent: ['Chưa có ảnh nào. Chọn hoặc chụp một tấm để bắt đầu.', 'Nothing yet. Choose or take a photo to start.'],
   add: ['Thêm ảnh', 'Add photo'],
   save: ['Lưu', 'Save'],
   chooseTitle: ['Chọn một tấm ảnh để bắt đầu', 'Choose a photo to start'],

@@ -16,7 +16,6 @@ const ICONS = {
   strip: '<rect x="7" y="3" width="10" height="18" rx="1.5"/><path d="M7 9h10M7 15h10"/><circle cx="12" cy="6" r=".6"/><circle cx="12" cy="12" r=".6"/><circle cx="12" cy="18" r=".6"/>',
   frame: '<rect x="4" y="4" width="16" height="16" rx="1.5"/><rect x="7" y="7" width="10" height="8" rx=".8"/>',
   drop: '<path d="M12 3.5s6 6.2 6 10.3A6 6 0 0 1 6 13.8C6 9.7 12 3.5 12 3.5z"/>',
-  book: '<path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H19v14H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/>',
   share: '<path d="M12 15V4M8.5 7.5 12 4l3.5 3.5"/><path d="M7 11H6a1.5 1.5 0 0 0-1.5 1.5v6A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5v-6A1.5 1.5 0 0 0 18 11h-1"/>',
 };
 
@@ -32,7 +31,6 @@ function slides(t: (k: string) => string): Slide[] {
   const list: Slide[] = [
     { icon: ICONS.heart, title: t('guide.welcome'), body: t('guide.welcomeBody') },
     { icon: ICONS.sliders, title: t('guide.edit'), steps: [t('guide.edit1'), t('guide.edit2'), t('guide.edit3')] },
-    { icon: ICONS.book, title: t('guide.terms'), steps: ['guide.t1', 'guide.t2', 'guide.t3', 'guide.t4', 'guide.t5', 'guide.t6'].map(t) },
     { icon: ICONS.drop, title: t('guide.color'), steps: [t('guide.color1'), t('guide.color2'), t('guide.color3')] },
     { icon: ICONS.frame, title: t('guide.frame'), steps: [t('guide.frame1'), t('guide.frame2'), t('guide.frame3')] },
     { icon: ICONS.grid, title: t('guide.collage'), steps: [t('guide.collage1'), t('guide.collage2'), t('guide.collage3')] },

@@ -159,7 +159,66 @@ function stampMode(): number {
   const pr = state.activePreset ? PRESETS.find((x) => x.id === state.activePreset) : undefined;
   return pr?.stamp || 0;
 }
+// ---------- Hoàn tác / làm lại ----------
+const FX_DEFAULT = { frame: 'none' as FrameKind, caption: '', date: '', tstyle: 'bottom' as TextStyle, leak: 0, seed: 0 };
+const snapOf = (): string => JSON.stringify({ p: state.params, id: state.activePreset, k: state.intensity, fx: state.fx });
+let undoStack: string[] = [];
+let redoStack: string[] = [];
+let histCur = '';
+let histTimer = 0;
+const btnUndo = $<HTMLButtonElement>('btnUndo');
+const btnRedo = $<HTMLButtonElement>('btnRedo');
+function histButtons(): void {
+  btnUndo.disabled = !undoStack.length;
+  btnRedo.disabled = !redoStack.length;
+}
+function histReset(): void {
+  clearTimeout(histTimer);
+  undoStack = [];
+  redoStack = [];
+  histCur = snapOf();
+  histButtons();
+}
+function histCommit(): void {
+  clearTimeout(histTimer);
+  const now = snapOf();
+  if (!state.loaded || now === histCur) return;
+  undoStack.push(histCur);
+  if (undoStack.length > 60) undoStack.shift();
+  histCur = now;
+  redoStack = [];
+  histButtons();
+}
+function histApply(snap: string): void {
+  const o = JSON.parse(snap);
+  state.params = sanitizeParams(o.p);
+  state.activePreset = o.id ?? null;
+  state.intensity = typeof o.k === 'number' ? o.k : 1;
+  Object.assign(state.fx, FX_DEFAULT, o.fx);
+  histCur = snap;
+  layout();
+  schedule();
+  showTab(state.tab);
+  histButtons();
+}
+function undo(): void {
+  histCommit();
+  const s0 = undoStack.pop();
+  if (s0 === undefined) return;
+  redoStack.push(histCur);
+  histApply(s0);
+}
+function redo(): void {
+  histCommit();
+  const s0 = redoStack.pop();
+  if (s0 === undefined) return;
+  undoStack.push(histCur);
+  histApply(s0);
+}
+
 function schedule(): void {
+  clearTimeout(histTimer);
+  histTimer = window.setTimeout(histCommit, 450);
   if (raf) return;
   raf = requestAnimationFrame(() => {
     raf = 0;
@@ -280,6 +339,7 @@ function switchBatch(i: number): void {
   state.activePreset = keep.id;
   state.intensity = keep.k;
   state.shot = keep.shot;
+  histReset();
   showTab(state.tab);
   schedule();
   renderBatch();
@@ -325,6 +385,7 @@ function setSource(c: HTMLCanvasElement, record = true, keepBatch = false): void
   renderer.setLut(null);
   state.palette = extractPalette(c, 6);
   if (state.palette[0]) state.picked = state.palette[0];
+  histReset();
 
   // ảnh thu nhỏ cho thumbnail preset
   const tw = 192;
@@ -577,6 +638,14 @@ function tabAdjust(): void {
     strip.append(b);
   }
   bodyEl.append(strip, holder);
+  const terms = h('details', 'more terms');
+  terms.append(h('summary', '', t('termsTitle')));
+  for (const c of ctls) {
+    const row = h('p', 'term');
+    row.append(h('b', '', t('p.' + c.key) + ': '), document.createTextNode(t('hint.' + c.key)));
+    terms.append(row);
+  }
+  bodyEl.append(terms);
   ctls.forEach(refresh);
   show(ctls.find((c) => c.key === state.param) ?? ctls[0]);
   buttons.get(state.param)?.scrollIntoView({ inline: 'center', block: 'nearest' });
@@ -602,15 +671,24 @@ function tabHsl(): void {
   bodyEl.append(make(t('hue'), 0), make(t('sat'), 8), make(t('lum'), 16));
 }
 
+let frameCatsX = 0;
+let styleCatsX = 0;
 function tabFrame(): void {
   const fx = state.fx;
   const cats = h('div', 'cats');
   for (const k of FRAMES) {
     const b = h('button', 'chip' + (fx.frame === k ? ' active' : ''), t('frame.' + k));
-    b.addEventListener('click', () => { fx.frame = k; layout(); showTab('frame'); });
+    b.addEventListener('click', () => {
+      fx.frame = k;
+      cats.querySelectorAll('.chip').forEach((x) => x.classList.toggle('active', x === b));
+      layout();
+      schedule();
+    });
     cats.append(b);
   }
   bodyEl.append(cats);
+  cats.scrollLeft = frameCatsX;
+  cats.addEventListener('scroll', () => { frameCatsX = cats.scrollLeft; }, { passive: true });
 
   const text = h('input', 'text-in');
   text.type = 'text';
@@ -626,10 +704,16 @@ function tabFrame(): void {
     const sf = STYLE_FONT[k];
     b.style.fontFamily = sf.css;
     if (sf.italic) b.style.fontStyle = 'italic';
-    b.addEventListener('click', () => { fx.tstyle = k; schedule(); showTab('frame'); });
+    b.addEventListener('click', () => {
+      fx.tstyle = k;
+      styles.querySelectorAll('.chip').forEach((x) => x.classList.toggle('active', x === b));
+      schedule();
+    });
     styles.append(b);
   }
   bodyEl.append(styles);
+  styles.scrollLeft = styleCatsX;
+  styles.addEventListener('scroll', () => { styleCatsX = styles.scrollLeft; }, { passive: true });
 
   const row = h('label', 'date-row');
   row.append(h('span', '', t('dateLabel')));
@@ -1119,10 +1203,17 @@ $<HTMLInputElement>('refImg').addEventListener('change', async (e) => {
   }
 });
 
+btnUndo.addEventListener('click', undo);
+btnRedo.addEventListener('click', redo);
 $('btnReset').addEventListener('click', () => {
+  // Đặt lại hoàn toàn: về ảnh gốc, không bộ lọc, không chỉnh, không khung/chữ
   state.params = cloneParams(DEFAULTS);
   state.activePreset = null;
+  state.intensity = 1;
+  state.compare = false;
+  Object.assign(state.fx, FX_DEFAULT);
   if (state.hasLut) { renderer.setLut(null); state.hasLut = false; }
+  layout();
   schedule();
   showTab(state.tab);
   toast(t('resetDone'));

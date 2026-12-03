@@ -575,3 +575,8 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .cam-flash { position: absolute; left: 50%; top: 14%; transform: translateX(-50%); padding: 6px 16px; border-radius: 999px; background: rgba(0,0,0,0.55); color: #fff; font-size: 15px; font-weight: 600; pointer-events: none; white-space: nowrap; }
 .cam-flash[hidden] { display: none; }
 .thumbs::after { content: ""; flex: none; width: 55vw; }
+.tool.icon-only { padding-left: 8px; padding-right: 8px; }
+.tool:disabled { opacity: 0.3; pointer-events: none; }
+.terms { margin-top: 14px; }
+.terms .term { margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.terms .term b { color: var(--ink); font-weight: 600; }

@@ -171,9 +171,14 @@ export class Camera {
       this.listEl.append(b);
     };
     make(null, t('none'));
-    const order = ['film', 'camera', 'aesthetic', 'bw', 'mine'];
-    const all = this.hooks.presets().slice().sort((x, y) => order.indexOf(x.cat) - order.indexOf(y.cat));
-    for (const p of all) make(p.id, p.name);
+    // Camera chỉ hiện một vài kiểu được ưa chuộng cho gọn; thêm các bộ lọc bạn tự lưu. Đủ bộ lọc vẫn nằm trong phần chỉnh ảnh.
+    const favourites = ['kodak-gold', 'portra', 'fuji-400h', 'ccd-2000', 'instax', 'leica-m', 'mono-soft', 'pastel'];
+    const all = this.hooks.presets();
+    for (const id of favourites) {
+      const p = all.find((x) => x.id === id);
+      if (p) make(p.id, p.name);
+    }
+    for (const p of all) if (p.cat === 'mine') make(p.id, p.name);
     this.listEl.querySelector('.chip.active')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   }
 }

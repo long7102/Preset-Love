@@ -137,7 +137,10 @@
           <div class="cam-shutter">
             <button id="camShutter" data-i18n-title="camShutter" title="Chụp" disabled><i></i></button>
           </div>
-          <button id="camPick" class="cam-pick" data-i18n="boothPick" hidden>Chọn 4 ảnh từ máy</button>
+          <div class="cam-booth-row" id="camBoothRow" hidden>
+            <button id="camLayout" class="cam-pick"></button>
+            <button id="camPick" class="cam-pick" data-i18n="boothPick">Chọn 4 ảnh từ máy</button>
+          </div>
           <input type="file" id="boothFile" accept="image/*" multiple hidden />
           <div class="cam-modes">
             <button id="camModePhoto" class="on" data-i18n="modePhoto">Ảnh</button>

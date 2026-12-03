@@ -80,6 +80,11 @@ export class Camera {
   constructor(private hooks: CameraHooks) {
     $('camClose').addEventListener('click', () => this.close());
     const setMode = (mode: 'photo' | 'booth' | 'video') => this.setMode(mode);
+    $('camLayout').addEventListener('click', () => {
+      this.boothLayout = this.boothLayout === 'grid' ? 'strip' : 'grid';
+      try { localStorage.setItem('pl.boothLayout', this.boothLayout); } catch { /* ignore */ }
+      this.updateLayoutBtn();
+    });
     $('camPick').addEventListener('click', () => $<HTMLInputElement>('boothFile').click());
     $<HTMLInputElement>('boothFile').addEventListener('change', (e) => {
       const input = e.target as HTMLInputElement;
@@ -131,6 +136,12 @@ export class Camera {
     return !this.root.hidden;
   }
 
+  private boothLayout: 'grid' | 'strip' = localStorage.getItem('pl.boothLayout') === 'strip' ? 'strip' : 'grid';
+
+  private updateLayoutBtn(): void {
+    $<HTMLElement>('camLayout').textContent = this.hooks.t(this.boothLayout === 'strip' ? 'boothStrip' : 'boothGrid');
+  }
+
   private setMode(mode: 'photo' | 'booth' | 'video'): void {
     if (this.rec || this.boothRun) return;
     this.videoMode = mode === 'video';
@@ -139,7 +150,8 @@ export class Camera {
     this.boothBtn.classList.toggle('on', mode === 'booth');
     this.videoBtn.classList.toggle('on', mode === 'video');
     this.shutter.dataset.mode = mode;
-    $<HTMLElement>('camPick').hidden = mode !== 'booth';
+    $<HTMLElement>('camBoothRow').hidden = mode !== 'booth';
+    this.updateLayoutBtn();
   }
 
   async open(mode: 'photo' | 'booth' | 'video' = 'photo'): Promise<void> {
@@ -515,12 +527,12 @@ export class Camera {
   private async composeStrip(frames: HTMLCanvasElement[]): Promise<HTMLCanvasElement | null> {
     if (!frames.length) return null;
     await document.fonts.load('500 40px "Archivo Variable"');
-    const cw = Math.min(frames[0].width, 720);
+    const cols = this.boothLayout === 'strip' ? 1 : 2;
+    const cw = Math.min(frames[0].width, cols === 1 ? 560 : 720);
     const ch = Math.round(cw * 0.75);
     const m = 40;
     const gap = 24;
     const foot = 120;
-    const cols = 2;
     const rows = Math.ceil(frames.length / cols);
     const out = document.createElement('canvas');
     out.width = cols * cw + (cols - 1) * gap + m * 2;

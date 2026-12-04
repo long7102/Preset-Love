@@ -24,6 +24,7 @@
             </button>
             <div id="addMenu" class="menu" hidden>
               <button id="btnOpen" data-i18n="chooseBtn">Chọn ảnh</button>
+              <button id="btnMulti" data-i18n="multi">Chỉnh nhiều ảnh</button>
               <button id="btnCamera" data-i18n="camera">Chụp ảnh</button>
               <button id="btnBooth" data-i18n="modeBooth">Photobooth</button>
               <button id="btnCollage" data-i18n="collage">Ghép ảnh</button>
@@ -60,6 +61,10 @@
           <p data-i18n="chooseHint"></p>
           <button id="btnChoose" class="btn primary big wide" data-i18n="chooseBtn">Chọn ảnh</button>
           <div class="tiles">
+            <button id="btnMultiHome" class="tile">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3.5" width="12" height="12" rx="1.6" /><path d="M5 8v10.5A1.5 1.5 0 0 0 6.5 20H17" /></svg>
+              <span data-i18n="multi">Chỉnh nhiều ảnh</span>
+            </button>
             <button id="btnShoot" class="tile">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.2-2h6.6l1.2 2h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z" /><circle cx="12" cy="13" r="3.4" /></svg>
               <span data-i18n="camera">Chụp ảnh</span>
@@ -147,6 +152,7 @@
         <div class="cam-stage" id="camStage">
           <div class="cam-view">
             <canvas id="camView"></canvas>
+            <div class="cam-wipe" id="camWipe" hidden></div>
             <div id="camStampText" hidden></div>
             <svg id="camGrid" viewBox="0 0 3 3" preserveAspectRatio="none" aria-hidden="true"><path d="M1 0v3M2 0v3M0 1h3M0 2h3" vector-effect="non-scaling-stroke" /></svg>
           </div>

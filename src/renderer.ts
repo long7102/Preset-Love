@@ -176,6 +176,8 @@ export interface DrawOpts {
   /** 0..1: phần bên trái của ảnh hiện bản gốc (so sánh trước/sau). 0 = tắt. */
   split?: number;
   lutAmt?: number;
+  /** Chỉ vẽ trong dải ngang [x0,x1] (0..1 tính từ trái) — dùng cho hiệu ứng quét chuyển bộ lọc. */
+  clip?: [number, number];
 }
 
 export class Renderer {
@@ -289,6 +291,12 @@ export class Renderer {
     const L = this.loc;
     this.last = { p, o };
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    if (o.clip) {
+      const W = this.canvas.width;
+      const x0 = Math.round(o.clip[0] * W);
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(x0, 0, Math.max(0, Math.round(o.clip[1] * W) - x0), this.canvas.height);
+    } else gl.disable(gl.SCISSOR_TEST);
     gl.useProgram(this.prog);
 
     gl.activeTexture(gl.TEXTURE0);

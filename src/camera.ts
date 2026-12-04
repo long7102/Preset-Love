@@ -115,6 +115,8 @@ export class Camera {
   private presetBtns: { b: HTMLButtonElement; z: number; wide: boolean }[] = [];
   private curBtn: HTMLButtonElement | null = null;
   private zoomAnim = 0;
+  private wipe: { from: Params; dir: number; t0: number } | null = null;
+  private wipeLine = $<HTMLElement>('camWipe');
   private dialOpen = false;
   private dialTimer = 0;
   private zoomDragged = false;
@@ -130,7 +132,9 @@ export class Camera {
     if (chips.length < 2) return;
     const cur = chips.findIndex((c) => c.classList.contains('active'));
     const next = (Math.max(cur, 0) + dir + chips.length) % chips.length;
+    const from = cloneParams(this.params);
     this.choose(chips[next].dataset.id || null);
+    this.wipe = { from, dir, t0: performance.now() };
     chips[next].scrollIntoView({ inline: 'center', block: 'nearest' });
     const el = $<HTMLElement>('camFlash');
     el.textContent = chips[next].textContent;
@@ -555,7 +559,27 @@ export class Camera {
       this.fit(c.pw / c.ph);
       this.r.updateVideo(v);
       this.r.setCrop(c.x, c.y, c.w, c.h);
-      this.r.draw(this.exposure ? this.effParams() : this.params, {});
+      const cur = this.exposure ? this.effParams() : this.params;
+      const w = this.wipe;
+      const k = w ? Math.min(1, (performance.now() - w.t0) / 420) : 1;
+      if (w && k < 1) {
+        // đường quét chạy từ mép vuốt tới: bên này là bộ lọc mới, bên kia vẫn là bộ lọc cũ
+        const e = 1 - Math.pow(1 - k, 3);
+        const x = w.dir > 0 ? 1 - e : e;
+        const old = cloneParams(w.from);
+        if (this.exposure) old.exposure = Math.max(-1, Math.min(1, old.exposure + this.exposure));
+        const [oc, nc]: [[number, number], [number, number]] = w.dir > 0 ? [[0, x], [x, 1]] : [[x, 1], [0, x]];
+        this.r.draw(old, { clip: oc });
+        this.r.draw(cur, { clip: nc });
+        this.wipeLine.style.left = `${x * 100}%`;
+        this.wipeLine.hidden = false;
+      } else {
+        this.r.draw(cur, {});
+        if (w) {
+          this.wipe = null;
+          this.wipeLine.hidden = true;
+        }
+      }
     }
     this.raf = requestAnimationFrame(this.loop);
   };

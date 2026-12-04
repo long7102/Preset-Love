@@ -86,12 +86,12 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: s
 }
 
 let toastTimer = 0;
-function toast(msg: string): void {
+function toast(msg: string, ms = 2000): void {
   const el = $('toast');
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => el.classList.remove('show'), 2000);
+  toastTimer = window.setTimeout(() => el.classList.remove('show'), ms);
 }
 
 // Vòng quay chờ: chỉ hiện nếu việc kéo dài > 150ms để không nháy khi ảnh nhỏ
@@ -351,6 +351,13 @@ function renderBatch(): void {
     b.addEventListener('click', () => switchBatch(i));
     batchEl.append(b);
   });
+  if (batch.length && batch.length < 12) {
+    const plus = h('button', 'bthumb bplus');
+    plus.setAttribute('aria-label', t('addMore'));
+    plus.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>';
+    plus.addEventListener('click', () => pickFiles('add'));
+    batchEl.append(plus);
+  }
 }
 
 function switchBatch(i: number): void {
@@ -389,9 +396,40 @@ async function loadFiles(files: File[]): Promise<void> {
   batch.splice(0, batch.length, ...out);
   batchIdx = 0;
   renderBatch();
+  toast(t('batchHint').replace('{n}', String(out.length)), 4500);
+}
+
+let curSrc: HTMLCanvasElement | null = null;
+/** Thêm ảnh vào nhóm đang chỉnh: mọi ảnh dùng chung bộ lọc, lưu một lần. */
+async function appendFiles(files: File[]): Promise<void> {
+  if (!state.loaded || !curSrc) return loadFiles(files);
+  const room = 12 - Math.max(batch.length, 1);
+  const list = files.slice(0, Math.max(0, room));
+  if (!list.length) {
+    toast(t('batchFull'));
+    return;
+  }
+  const add: HTMLCanvasElement[] = [];
+  for (const [i, f] of list.entries()) {
+    try {
+      add.push(await withBusy(`${t('busyLoad')} ${i + 1}/${list.length}`, () => decodeFile(f)));
+    } catch (e) {
+      console.error('Không mở được ảnh', f.name, e);
+      toast(failMessage(f));
+    }
+  }
+  if (!add.length) return;
+  if (!batch.length) {
+    batch.push(curSrc);
+    batchIdx = 0;
+  }
+  batch.push(...add);
+  renderBatch();
+  toast(t('batchHint').replace('{n}', String(batch.length)), 4500);
 }
 
 function setSource(c: HTMLCanvasElement, record = true, keepBatch = false): void {
+  curSrc = c;
   if (!keepBatch) {
     batch.length = 0;
     batchEl.hidden = true;
@@ -1174,8 +1212,15 @@ $('btnRecent').addEventListener('click', async (e) => {
   recentMenu.hidden = false;
 });
 document.addEventListener('click', closeMenus);
-$('btnOpen').addEventListener('click', () => fileIn.click());
-$('btnChoose').addEventListener('click', () => fileIn.click());
+let pickMode: 'open' | 'add' = 'open';
+function pickFiles(mode: 'open' | 'add'): void {
+  pickMode = mode;
+  fileIn.click();
+}
+$('btnOpen').addEventListener('click', () => pickFiles('open'));
+$('btnMulti').addEventListener('click', () => pickFiles(state.loaded ? 'add' : 'open'));
+$('btnMultiHome').addEventListener('click', () => pickFiles('open'));
+$('btnChoose').addEventListener('click', () => pickFiles('open'));
 btnSave.addEventListener('click', (e) => {
   e.stopPropagation();
   const open = saveMenu.hidden;
@@ -1191,7 +1236,8 @@ $('btnSaveDevice').addEventListener('click', () => void saveImage());
 
 fileIn.addEventListener('change', () => {
   const list = [...(fileIn.files ?? [])];
-  if (list.length) void loadFiles(list);
+  if (list.length) void (pickMode === 'add' ? appendFiles(list) : loadFiles(list));
+  pickMode = 'open';
   fileIn.value = '';
 });
 $<HTMLInputElement>('refImg').addEventListener('change', async (e) => {

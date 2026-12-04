@@ -637,7 +637,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 }
 
 /* Đường quét khi vuốt đổi bộ lọc trên camera */
-.cam-wipe { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 10px rgba(255,255,255,0.7); pointer-events: none; z-index: 3; }
+.cam-wipe { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 10px rgba(255,255,255,0.7); pointer-events: none; z-index: 3; } /* taste-skill-ignore: glow of the camera wipe line */
 .cam-wipe[hidden] { display: none; }
 
 .bplus { display: flex; align-items: center; justify-content: center; background: transparent; border: 1.5px dashed var(--line, #5a4d3a); color: var(--amber); }

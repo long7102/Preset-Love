@@ -725,7 +725,7 @@ function tabAdjust(): void {
   terms.append(h('summary', '', t('termsTitle')));
   for (const c of ctls) {
     const row = h('p', 'term');
-    row.append(h('b', '', t('p.' + c.key) + ': '), document.createTextNode(t('hint.' + c.key)));
+    row.append(h('b', '', t('p.' + c.key)), document.createTextNode('\n' + t('tour.p.' + c.key)));
     terms.append(row);
   }
   bodyEl.append(terms);
@@ -1410,7 +1410,27 @@ function openTour(): void {
     toast(t('tour.needPhoto'), 3500);
     return;
   }
-  startTour({ t, showTab });
+  const rng = (key: string): [number, number] => {
+    const c = [...LIGHT, ...COLOR, ...FX].find((x) => x.key === key);
+    return c ? [c.min, c.max] : [-1, 1];
+  };
+  const keep = new Map<string, number>();
+  startTour({
+    t,
+    showTab,
+    range: rng,
+    preview: (key, v) => {
+      const k = key as NumKey;
+      if (!keep.has(key)) keep.set(key, state.params[k]);
+      if (v === null) {
+        state.params[k] = keep.get(key)!;
+        keep.delete(key);
+      } else {
+        state.params[k] = (keep.get(key) ?? 0) + v;
+      }
+      render();
+    },
+  });
 }
 $('btnGuide').addEventListener('click', openTour);
 $('btnHelp').addEventListener('click', openTour);

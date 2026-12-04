@@ -2,15 +2,28 @@
 const KEY = 'pl.tour1';
 
 interface Step {
+  /** Bộ chọn CSS; thêm "|n" để lấy phần tử thứ n (từ 0) khớp bộ chọn. */
   sel: string;
   tab?: string;
+  /** Phần tử cần chạm trước để hiện đúng nội dung (vd chọn một thông số). */
+  click?: string;
+  /** Tên thông số để tự kéo thử cho em thấy ảnh đổi ra sao. */
+  demo?: string;
   title: string;
   body: string;
 }
 
+const pick = (sel: string): HTMLElement | null => {
+  const [css, n] = sel.split('|');
+  return document.querySelectorAll<HTMLElement>(css)[n ? Number(n) : 0] ?? null;
+};
+
 export interface TourHooks {
   t: (k: string) => string;
   showTab: (id: string) => void;
+  /** Xem thử một giá trị thông số (không ghi vào lịch sử). null = trả về giá trị đang có. */
+  preview: (key: string, v: number | null) => void;
+  range: (key: string) => [number, number];
 }
 
 export function tourSeen(): boolean {
@@ -22,21 +35,21 @@ export function tourSeen(): boolean {
 }
 
 function steps(t: (k: string) => string): Step[] {
+  const S = (sel: string, key: string, extra: Partial<Step> = {}): Step => ({ sel, title: t(`tour.${key}`), body: t(`tour.${key}Body`), ...extra });
   return [
-    { sel: '#tabbody', tab: 'presets', title: t('tour.filters'), body: t('tour.filtersBody') },
-    { sel: '#tabs', title: t('tour.tabs'), body: t('tour.tabsBody') },
-    { sel: '.params', tab: 'adjust', title: t('tour.params'), body: t('tour.paramsBody') },
-    { sel: '.param-ruler', tab: 'adjust', title: t('tour.ruler'), body: t('tour.rulerBody') },
-    { sel: '.terms', tab: 'adjust', title: t('tour.terms'), body: t('tour.termsBody') },
-    { sel: '#bar', title: t('tour.tools'), body: t('tour.toolsBody') },
-    { sel: '#tabbody', tab: 'frame', title: t('tour.frame'), body: t('tour.frameBody') },
-    { sel: '#btnSave', tab: 'presets', title: t('tour.save'), body: t('tour.saveBody') },
-    { sel: '#btnAdd', title: t('tour.add'), body: t('tour.addBody') },
+    S('#tabbody', 'filters', { tab: 'presets' }),
+    S('#tabbody', 'adjust', { tab: 'adjust', click: '.params .param|0', demo: 'exposure' }),
+    S('#tabbody', 'terms', { tab: 'adjust', click: '.terms summary' }),
+    S('#tabbody', 'hsl', { tab: 'hsl' }),
+    S('#tabbody', 'tone', { tab: 'tone', demo: 'vignette' }),
+    S('#tabbody', 'frame', { tab: 'frame' }),
+    S('#bar', 'tools'),
+    S('#btnSave', 'save', { tab: 'presets' }),
   ];
 }
 
 export function startTour(hooks: TourHooks): void {
-  const { t, showTab } = hooks;
+  const { t, showTab, preview, range } = hooks;
   const list = steps(t);
   let i = 0;
 
@@ -49,7 +62,29 @@ export function startTour(hooks: TourHooks): void {
   root.append(spot, card);
   document.body.append(root);
 
+  let demoKey: string | null = null;
+  let demoTimer = 0;
+  const stopDemo = () => {
+    clearInterval(demoTimer);
+    if (demoKey) preview(demoKey, null);
+    demoKey = null;
+    root.classList.remove('demo');
+  };
+  const startDemo = (key: string) => {
+    const [lo, hi] = range(key);
+    const seq = lo < 0 ? [0.55 * hi, 0, 0.55 * lo, 0] : [0.7 * hi, 0];
+    let k = 0;
+    demoKey = key;
+    root.classList.add('demo');
+    preview(key, seq[0]);
+    demoTimer = window.setInterval(() => {
+      k = (k + 1) % seq.length;
+      preview(key, seq[k]);
+    }, 1100);
+  };
+
   const finish = () => {
+    stopDemo();
     window.removeEventListener('resize', place);
     root.remove();
     try {
@@ -76,10 +111,15 @@ export function startTour(hooks: TourHooks): void {
   }
 
   async function show(): Promise<void> {
+    stopDemo();
     const s = list[i];
     if (s.tab) showTab(s.tab);
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    target = document.querySelector<HTMLElement>(s.sel);
+    if (s.click) {
+      pick(s.click)?.click();
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    }
+    target = pick(s.sel);
     if (!target || target.offsetHeight === 0) {
       // phần tử không có trên màn hình lúc này: bỏ qua bước
       if (i < list.length - 1) {
@@ -96,12 +136,8 @@ export function startTour(hooks: TourHooks): void {
     const p = document.createElement('p');
     p.textContent = s.body;
     const dots = document.createElement('div');
-    dots.className = 'tour-dots';
-    list.forEach((_, k) => {
-      const d = document.createElement('i');
-      if (k === i) d.className = 'on';
-      dots.append(d);
-    });
+    dots.className = 'tour-count';
+    dots.textContent = `${i + 1} / ${list.length}`;
     const row = document.createElement('div');
     row.className = 'tour-actions';
     const skip = document.createElement('button');
@@ -120,7 +156,13 @@ export function startTour(hooks: TourHooks): void {
       }
     });
     row.append(skip, next);
-    card.append(h, p, dots, row);
+    if (s.demo) {
+      const note = document.createElement('div');
+      note.className = 'tour-note';
+      note.textContent = t('tour.demoNote');
+      card.append(h, p, note, dots, row);
+      startDemo(s.demo);
+    } else card.append(h, p, dots, row);
     setTimeout(place, 60);
     place();
   }

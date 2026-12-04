@@ -642,3 +642,5 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 
 .bplus { display: flex; align-items: center; justify-content: center; background: transparent; border: 1.5px dashed var(--line, #5a4d3a); color: var(--amber); }
 .bplus svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+
+.ball { flex: none; align-self: center; margin-left: 4px; padding: 8px 12px; border-radius: 999px; background: #14110b; color: var(--amber); font-size: 13px; font-weight: 600; white-space: nowrap; }

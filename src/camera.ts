@@ -17,7 +17,7 @@ export interface CameraHooks {
   t: (key: string) => string;
   toast: (msg: string) => void;
   /** Ảnh gốc (chưa lọc) vừa chụp, cùng bộ lọc đang chọn. */
-  onCapture: (frame: HTMLCanvasElement, params: Params, presetId: string | null, stamp?: boolean) => void;
+  onCapture: (frame: HTMLCanvasElement, params: Params, presetId: string | null, stamp?: boolean, strip?: boolean) => void;
   /** Video vừa quay xong (đã áp bộ lọc). */
   onVideo: (blob: Blob, type: string) => void;
 }
@@ -74,6 +74,8 @@ export class Camera {
   private countEl = $<HTMLElement>('camCount');
   private ratioBtn = $<HTMLElement>('camRatio');
   private timerBtn = $<HTMLElement>('camTimer');
+  private shotsBtn = $<HTMLElement>('camShots');
+  private shots = 4;
   private stampEl = $<HTMLElement>('camStampText');
   private gridBtn = $<HTMLElement>('camGridBtn');
   private zoomEl = $<HTMLElement>('camZoom');
@@ -168,6 +170,11 @@ export class Camera {
       if (this.rec || this.boothRun) return;
       if (this.booth) this.boothIdx = (this.boothIdx + 1) % BOOTH_RATIOS.length;
       else this.ratioIdx = (this.ratioIdx + 1) % RATIOS.length;
+      this.updateTools();
+    });
+    this.shotsBtn.addEventListener('click', () => {
+      if (this.boothRun) return;
+      this.shots = this.shots === 4 ? 3 : 4;
       this.updateTools();
     });
     this.timerBtn.addEventListener('click', () => {
@@ -519,6 +526,8 @@ export class Camera {
 
   private updateTools(): void {
     this.ratioBtn.textContent = this.booth ? BOOTH_RATIOS[this.boothIdx].label : RATIOS[this.ratioIdx].label;
+    this.shotsBtn.hidden = !this.booth;
+    this.shotsBtn.textContent = this.hooks.t('shotsN').replace('{n}', String(this.shots));
     const secs = TIMERS[this.timerIdx];
     this.timerBtn.dataset.s = secs ? `${secs}s` : '';
     this.timerBtn.classList.toggle('on', secs > 0);
@@ -741,7 +750,7 @@ export class Camera {
     const run = ++this.boothId;
     this.boothRun = run;
     const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-    const SHOTS = 4;
+    const SHOTS = this.shots;
     const frames: HTMLCanvasElement[] = [];
     this.shutter.dataset.rec = '1';
     this.recEl.hidden = false;
@@ -768,7 +777,7 @@ export class Camera {
     const strip = await this.composeStrip(frames);
     if (run !== this.boothId || !strip) return;
     this.close();
-    this.hooks.onCapture(strip, params, id, false);
+    this.hooks.onCapture(strip, params, id, false, true);
   }
 
   private cancelBooth(): void {
@@ -782,7 +791,7 @@ export class Camera {
 
   /** Ghép 4 ảnh có sẵn trong máy thành tấm photobooth (mỗi ảnh được cắt ngang 4:3). */
   private async boothFromFiles(files: File[]): Promise<void> {
-    if (files.length < 4) { this.msg(this.hooks.t('boothNeed')); setTimeout(() => this.msg(''), 2500); return; }
+    if (files.length < 3) { this.msg(this.hooks.t('boothNeed')); setTimeout(() => this.msg(''), 2500); return; }
     const frames: HTMLCanvasElement[] = [];
     for (const f of files.slice(0, 4)) {
       try {
@@ -804,37 +813,31 @@ export class Camera {
     const params = this.effParams();
     const id = this.presetId;
     this.close();
-    this.hooks.onCapture(strip, params, id, false);
+    this.hooks.onCapture(strip, params, id, false, true);
   }
 
-  /** 4 ảnh ngang xếp lưới 2×2, nền giấy kem, chữ Preset Love ở dưới. */
+  /** Ghép 3–4 ảnh thành một tấm duy nhất, chỉ có ảnh và khe mảnh. Khung và chữ do người dùng chọn sau trong phần chỉnh ảnh. */
   private async composeStrip(frames: HTMLCanvasElement[]): Promise<HTMLCanvasElement | null> {
     if (!frames.length) return null;
-    await document.fonts.load('500 40px "Archivo Variable"');
     const ar = frames[0].width / frames[0].height;
-    const cols = ar > 1.1 ? 1 : 2;
-    const cw = Math.min(frames[0].width, cols === 1 ? 1100 : ar > 0.9 ? 1300 : 1000);
+    const n = frames.length;
+    // ảnh ngang xếp dọc; ảnh vuông/dọc: 4 ảnh lưới 2×2, 3 ảnh một hàng
+    const cols = ar > 1.1 ? 1 : n === 3 ? 3 : 2;
+    const cw = Math.min(frames[0].width, cols === 1 ? 1500 : cols === 3 ? 900 : ar > 0.9 ? 1300 : 1000);
     const ch = Math.round(cw / ar);
-    const m = 64;
-    const gap = 40;
-    const foot = 170;
-    const rows = Math.ceil(frames.length / cols);
+    const gap = Math.round(cw * 0.03);
+    const rows = Math.ceil(n / cols);
     const out = document.createElement('canvas');
-    out.width = cols * cw + (cols - 1) * gap + m * 2;
-    out.height = m + rows * ch + (rows - 1) * gap + foot;
+    out.width = cols * cw + (cols - 1) * gap;
+    out.height = rows * ch + (rows - 1) * gap;
     const ctx = out.getContext('2d')!;
     ctx.fillStyle = '#f3efe4';
     ctx.fillRect(0, 0, out.width, out.height);
     frames.forEach((f, i) => {
-      const x = m + (i % cols) * (cw + gap);
-      const y = m + Math.floor(i / cols) * (ch + gap);
+      const x = (i % cols) * (cw + gap);
+      const y = Math.floor(i / cols) * (ch + gap);
       ctx.drawImage(f, 0, 0, f.width, f.height, x, y, cw, ch);
     });
-    ctx.fillStyle = '#2b2722';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = '500 56px "Archivo Variable", system-ui, sans-serif';
-    ctx.fillText('Preset Love', out.width / 2, out.height - foot / 2);
     return out;
   }
 

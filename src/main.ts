@@ -336,6 +336,10 @@ async function loadFile(file: File): Promise<void> {
 const batchEl = $('batch');
 const batch: HTMLCanvasElement[] = [];
 let batchIdx = 0;
+/** Bộ lọc riêng của từng ảnh trong nhóm (ảnh chưa chỉnh riêng thì dùng bộ lọc đang hiện). */
+interface Look { p: Params; id: string | null; k: number; shot: boolean }
+const batchLook: (Look | undefined)[] = [];
+const lookNow = (): Look => ({ p: cloneParams(state.params), id: state.activePreset, k: state.intensity, shot: state.shot });
 
 function renderBatch(): void {
   batchEl.textContent = '';
@@ -358,14 +362,25 @@ function renderBatch(): void {
     plus.addEventListener('click', () => pickFiles('add'));
     batchEl.append(plus);
   }
+  if (batch.length > 1) {
+    const all = h('button', 'ball', t('applyAll'));
+    all.addEventListener('click', () => {
+      const cur = lookNow();
+      batch.forEach((_, j) => { batchLook[j] = { ...cur, p: cloneParams(cur.p) }; });
+      toast(t('appliedAll'));
+    });
+    batchEl.append(all);
+  }
 }
 
 function switchBatch(i: number): void {
   if (i === batchIdx || !batch[i]) return;
-  const keep = { p: cloneParams(state.params), id: state.activePreset, k: state.intensity, shot: state.shot };
+  const cur = lookNow();
+  batchLook[batchIdx] = cur;
+  const keep = batchLook[i] ?? cur;
   batchIdx = i;
   setSource(batch[i], false, true);
-  state.params = keep.p;
+  state.params = cloneParams(keep.p);
   state.activePreset = keep.id;
   state.intensity = keep.k;
   state.shot = keep.shot;
@@ -394,6 +409,7 @@ async function loadFiles(files: File[]): Promise<void> {
   if (!out.length) return;
   setSource(out[0]);
   batch.splice(0, batch.length, ...out);
+  batchLook.length = 0;
   batchIdx = 0;
   renderBatch();
   toast(t('batchHint').replace('{n}', String(out.length)), 4500);
@@ -432,6 +448,7 @@ function setSource(c: HTMLCanvasElement, record = true, keepBatch = false): void
   curSrc = c;
   if (!keepBatch) {
     batch.length = 0;
+    batchLook.length = 0;
     batchEl.hidden = true;
   }
   thumbCache.clear();
@@ -1095,10 +1112,17 @@ async function saveAll(): Promise<void> {
   btnSave.disabled = true;
   try {
     const files: File[] = [];
+    const cur = lookNow();
+    batchLook[batchIdx] = cur;
     for (const [i, c] of batch.entries()) {
+      const lk = batchLook[i] ?? cur;
+      state.params = cloneParams(lk.p);
+      state.shot = lk.shot;
       renderer.setImage(c);
       files.push(new File([await withBusy(`${t('busySave')} ${i + 1}/${batch.length}`, exportBlob)], `preset-love-${Date.now()}-${i + 1}.jpg`, { type: 'image/jpeg' }));
     }
+    state.params = cloneParams(cur.p);
+    state.shot = cur.shot;
     renderer.setImage(batch[batchIdx]);
     try {
       if (navigator.canShare?.({ files })) {
@@ -1353,14 +1377,17 @@ const camera = new Camera({
     if (r === 'shared') toast(t('saved'));
     else if (r === 'downloaded') toast(t('downloaded'));
   },
-  onCapture: (frameCanvas, params, presetId, stamp = true) => {
+  onCapture: (frameCanvas, params, presetId, stamp = true, strip = false) => {
     setSource(fitToCanvas(frameCanvas, frameCanvas.width, frameCanvas.height));
+    // Dải photobooth: chưa có khung nào đè lên, mở sẵn tab Khung để em tự chọn
+    state.fx.frame = 'none';
     state.shot = stamp;
     state.params = params;
     state.activePreset = presetId;
     state.intensity = 1;
     schedule();
-    showTab('presets');
+    showTab(strip ? 'frame' : 'presets');
+    if (strip) toast(t('boothReady'), 3500);
   },
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) camera.release(); });

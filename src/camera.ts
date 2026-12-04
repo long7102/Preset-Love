@@ -170,7 +170,7 @@ export class Camera {
       this.timerIdx = (this.timerIdx + 1) % TIMERS.length;
       this.updateTools();
     });
-    // Lưới mặc định bật; nhớ lựa chọn của bạn
+    // Lưới mặc định bật; nhớ lựa chọn của em
     if (localStorage.getItem('pl.camGrid') === '0') this.gridEl.setAttribute('hidden', '');
     this.gridBtn.addEventListener('click', () => {
       this.gridEl.toggleAttribute('hidden');
@@ -834,7 +834,7 @@ export class Camera {
       this.listEl.append(b);
     };
     make(null, t('none'));
-    // Camera chỉ hiện một vài kiểu được ưa chuộng cho gọn; thêm các bộ lọc bạn tự lưu. Đủ bộ lọc vẫn nằm trong phần chỉnh ảnh.
+    // Camera chỉ hiện một vài kiểu được ưa chuộng cho gọn; thêm các bộ lọc em tự lưu. Đủ bộ lọc vẫn nằm trong phần chỉnh ảnh.
     const favourites = ['kodak-gold', 'portra', 'fuji-400h', 'ccd-2000', 'vhs', 'leica-m', 'mono-soft', 'pastel'];
     const all = this.hooks.presets();
     for (const id of favourites) {

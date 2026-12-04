@@ -823,7 +823,7 @@ export class Camera {
     const n = frames.length;
     // ảnh ngang xếp dọc; ảnh vuông/dọc: 4 ảnh lưới 2×2, 3 ảnh một hàng
     const cols = ar > 1.1 ? 1 : n === 3 ? 3 : 2;
-    const cw = Math.min(frames[0].width, cols === 1 ? 1500 : cols === 3 ? 900 : ar > 0.9 ? 1300 : 1000);
+    const cw = Math.min(frames[0].width, cols === 1 ? 2000 : cols === 3 ? 1300 : ar > 0.9 ? 1700 : 1400);
     const ch = Math.round(cw / ar);
     const gap = Math.round(cw * 0.03);
     const rows = Math.ceil(n / cols);

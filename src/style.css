@@ -49,10 +49,10 @@
 :root[data-theme='cream'] {
   --ground: #e3d9c2;
   --surface: #dbd0b6;
-  --raise: #cfc3a6;
-  --line: #bdb092;
+  --raise: #cabd9f;
+  --line: #a39574;
   --ink: #2a251d;
-  --muted: #5e5846;
+  --muted: #453f31;
   --amber: #a46800;
   --amber-ink: #17130a;
   --sel: #2a251d;
@@ -60,10 +60,11 @@
   --head: #1d1912;
   --card: #eee6d1;
   --card-ink: #2a251d;
-  --card-muted: #5e5846;
-  --tick: #aa9d80;
-  --tick2: #5e5846;
+  --card-muted: #453f31;
+  --tick: #85775a;
+  --tick2: #3a3527;
   color-scheme: light;
+  scrollbar-color: #85775a transparent;
 }
 #cam, #social {
   --ground: #000;
@@ -686,3 +687,9 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .bplus svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 
 .ball { flex: none; align-self: center; margin-left: 4px; padding: 8px 12px; border-radius: 999px; background: #14110b; color: var(--amber); font-size: 13px; font-weight: 600; white-space: nowrap; }
+
+/* Giao diện kem: chữ/biểu tượng phụ đậm hơn, nút bị khoá vẫn còn nhìn thấy */
+:root[data-theme='cream'] .tool:disabled { opacity: 0.45; }
+:root[data-theme='cream'] .btn:disabled { opacity: 0.5; }
+:root[data-theme='cream'] .tab { color: #453f31; }
+:root[data-theme='cream'] .tab.active { color: var(--amber); }

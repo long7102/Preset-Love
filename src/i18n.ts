@@ -269,7 +269,7 @@ const dict: Record<string, [string, string]> = {
   installHome: ['Cài lên điện thoại như một app', 'Install on your phone'],
   multi: ['Chỉnh nhiều ảnh', 'Edit many photos'],
   nativeCam: ['Chụp bằng camera máy', 'Shoot with phone camera'],
-  nativeCamHome: ['Chụp bằng camera máy (nét nhất, không hỏi quyền)', 'Phone camera (sharpest, no permission prompt)'],
+  nativeCamHome: ['Chụp bằng camera máy', 'Shoot with phone camera'],
   addMore: ['Thêm ảnh', 'Add photos'],
   batchHint: ['Đang chỉnh {n} ảnh. Mỗi ảnh chỉnh riêng được, bấm "Dùng cho tất cả" để áp một bộ lọc cho cả nhóm. Lưu → Lưu tất cả để lưu một lần.', 'Editing {n} photos. Each can have its own look; tap "Use for all" to share one. Save → Save all.'],
   batchFull: ['Tối đa 12 ảnh một lần', 'Up to 12 photos at once'],

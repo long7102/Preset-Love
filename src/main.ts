@@ -1420,6 +1420,17 @@ function applyLang(): void {
   $('btnLang').textContent = getLang().toUpperCase();
   showTab(state.tab);
 }
+function applyTheme(cream: boolean): void {
+  if (cream) document.documentElement.dataset.theme = 'cream';
+  else delete document.documentElement.dataset.theme;
+  document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = cream ? '#f3efe4' : '#000000';
+  try { localStorage.setItem('pl.theme', cream ? 'cream' : 'dark'); } catch { /* chế độ riêng tư */ }
+}
+$('btnTheme').addEventListener('click', () => {
+  const cream = document.documentElement.dataset.theme !== 'cream';
+  applyTheme(cream);
+  toast(t(cream ? 'themeCream' : 'themeDark'));
+});
 $('btnLang').addEventListener('click', () => {
   setLang(getLang() === 'vi' ? 'en' : 'vi');
   applyLang();

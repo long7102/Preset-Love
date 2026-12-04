@@ -693,3 +693,18 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 :root[data-theme='cream'] .btn:disabled { opacity: 0.5; }
 :root[data-theme='cream'] .tab { color: #453f31; }
 :root[data-theme='cream'] .tab.active { color: var(--amber); }
+
+/* Hướng dẫn chỉ thẳng lên giao diện */
+#tour { position: fixed; inset: 0; z-index: 70; }
+.tour-spot { position: absolute; border-radius: 12px; box-shadow: 0 0 0 9999px rgba(8, 6, 4, 0.72); outline: 2px solid var(--amber, #f2b705); pointer-events: none; transition: left 0.25s, top 0.25s, width 0.25s, height 0.25s; } /* taste-skill-ignore: spotlight cut-out */
+.tour-card { position: absolute; left: 16px; right: 16px; max-width: 380px; margin: 0 auto; padding: 16px 18px; border-radius: 16px; background: #ebe5d3; color: #14110b; }
+.tour-card h3 { margin: 0 0 6px; font-size: 18px; font-weight: 700; }
+.tour-card p { margin: 0 0 12px; font-size: 15px; line-height: 1.5; color: #3a352b; }
+.tour-dots { display: flex; gap: 6px; margin-bottom: 12px; }
+.tour-dots i { width: 7px; height: 7px; border-radius: 50%; background: #bfb59c; }
+.tour-dots i.on { background: #a46800; }
+.tour-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.tour-actions .btn { padding: 9px 18px; }
+.tour-actions .btn:not(.primary) { background: transparent; color: #3a352b; }
+.tour-actions .btn.primary { background: #14110b; color: #ebe5d3; }
+@media (prefers-reduced-motion: reduce) { .tour-spot { transition: none; } }

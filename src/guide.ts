@@ -27,8 +27,8 @@ function isIos(): boolean {
   return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 }
 
-function slides(t: (k: string) => string): Slide[] {
-  const list: Slide[] = [
+function slides(t: (k: string) => string, installOnly = false): Slide[] {
+  const list: Slide[] = installOnly ? [] : [
     { icon: ICONS.heart, title: t('guide.welcome'), body: t('guide.welcomeBody') },
     { icon: ICONS.sliders, title: t('guide.edit'), steps: [t('guide.edit1'), t('guide.edit2'), t('guide.edit3')] },
     { icon: ICONS.drop, title: t('guide.color'), steps: [t('guide.color1'), t('guide.color2'), t('guide.color3')] },
@@ -55,9 +55,10 @@ export function guideSeen(): boolean {
   }
 }
 
-export function showGuide(t: (k: string) => string): void {
+export function showGuide(t: (k: string) => string, installOnly = false): void {
   const root = document.getElementById('guide')!;
-  const list = slides(t);
+  const list = slides(t, installOnly);
+  if (!list.length) return;
   let i = 0;
 
   const close = () => {

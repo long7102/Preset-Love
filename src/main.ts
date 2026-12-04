@@ -14,7 +14,8 @@ import { showSocial } from './social';
 import { extractLook } from './extract';
 import { FRAMES, FrameKind, TEXT_STYLES, TextStyle, drawBlend, drawFrame, formatDate, frameSpec, fxFontsReady, STYLE_FONT } from './fx';
 import { canisterSvg } from './film';
-import { guideSeen, showGuide } from './guide';
+import { isStandalone, showGuide } from './guide';
+import { startTour, tourSeen } from './tour';
 import { addRecent, clearRecent, listRecent } from './history';
 
 // ---------- Trạng thái ----------
@@ -486,6 +487,8 @@ function setSource(c: HTMLCanvasElement, record = true, keepBatch = false): void
   btnSave.disabled = false;
   layout();
   showTab(state.tab);
+  // Lần đầu có ảnh: tự chạy hướng dẫn chỉ thẳng lên giao diện
+  if (record && !tourSeen()) setTimeout(openTour, 900);
 }
 
 // ---------- Preset ----------
@@ -1400,9 +1403,19 @@ const collage = new Collage({
   },
 });
 $('btnCollage').addEventListener('click', () => collage.open());
-$('btnGuide').addEventListener('click', () => showGuide(t));
-$('btnHelp').addEventListener('click', () => showGuide(t));
-$('btnGuideHome').addEventListener('click', () => showGuide(t));
+/** Hướng dẫn chỉ thẳng lên giao diện chỉnh ảnh; chưa có ảnh thì nhắc mở ảnh trước. */
+function openTour(): void {
+  if (document.getElementById('tour')) return;
+  if (!state.loaded) {
+    toast(t('tour.needPhoto'), 3500);
+    return;
+  }
+  startTour({ t, showTab });
+}
+$('btnGuide').addEventListener('click', openTour);
+$('btnHelp').addEventListener('click', openTour);
+$('btnGuideHome').addEventListener('click', () => showGuide(t, true));
+if (isStandalone()) $('btnGuideHome').hidden = true;
 $('btnCamera').addEventListener('click', () => void camera.open());
 $('btnShoot').addEventListener('click', () => void camera.open());
 $('btnBoothHome').addEventListener('click', () => void camera.open('booth'));
@@ -1438,7 +1451,7 @@ $('btnLang').addEventListener('click', () => {
 setLang(getLang());
 applyLang();
 
-if (!guideSeen()) showGuide(t);
+
 
 // PWA
 if ('serviceWorker' in navigator && import.meta.env.PROD) {

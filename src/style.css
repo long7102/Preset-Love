@@ -47,22 +47,22 @@
 
 /* Giao diện kem: nền giấy ấm, chữ nâu đậm. Màn hình camera giữ nền đen để xem ảnh đúng màu. */
 :root[data-theme='cream'] {
-  --ground: #f3efe4;
-  --surface: #ece6d6;
-  --raise: #e1d9c5;
-  --line: #d2c9b2;
-  --ink: #2b2722;
-  --muted: #6f6a5b;
-  --amber: #b87400;
+  --ground: #e3d9c2;
+  --surface: #dbd0b6;
+  --raise: #cfc3a6;
+  --line: #bdb092;
+  --ink: #2a251d;
+  --muted: #5e5846;
+  --amber: #a46800;
   --amber-ink: #17130a;
-  --sel: #2b2722;
-  --on-sel: #f3efe4;
-  --head: #1d1a15;
-  --card: #fbf8ef;
-  --card-ink: #2b2722;
-  --card-muted: #6f6a5b;
-  --tick: #b9b09a;
-  --tick2: #6f6a5b;
+  --sel: #2a251d;
+  --on-sel: #ece4d0;
+  --head: #1d1912;
+  --card: #eee6d1;
+  --card-ink: #2a251d;
+  --card-muted: #5e5846;
+  --tick: #aa9d80;
+  --tick2: #5e5846;
   color-scheme: light;
 }
 #cam, #social {

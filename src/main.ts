@@ -1423,7 +1423,7 @@ function applyLang(): void {
 function applyTheme(cream: boolean): void {
   if (cream) document.documentElement.dataset.theme = 'cream';
   else delete document.documentElement.dataset.theme;
-  document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = cream ? '#f3efe4' : '#000000';
+  document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = cream ? '#e3d9c2' : '#000000';
   try { localStorage.setItem('pl.theme', cream ? 'cream' : 'dark'); } catch { /* chế độ riêng tư */ }
 }
 $('btnTheme').addEventListener('click', () => {

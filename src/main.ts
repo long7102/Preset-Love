@@ -1248,6 +1248,14 @@ $('btnOpen').addEventListener('click', () => pickFiles('open'));
 $('btnMulti').addEventListener('click', () => pickFiles(state.loaded ? 'add' : 'open'));
 $('btnMultiHome').addEventListener('click', () => pickFiles('open'));
 $('btnChoose').addEventListener('click', () => pickFiles('open'));
+const nativeIn = $<HTMLInputElement>('nativeFile');
+$('btnNative').addEventListener('click', () => nativeIn.click());
+$('btnNativeHome').addEventListener('click', () => nativeIn.click());
+nativeIn.addEventListener('change', () => {
+  const f = nativeIn.files?.[0];
+  nativeIn.value = '';
+  if (f) void loadFiles([f]);
+});
 btnSave.addEventListener('click', (e) => {
   e.stopPropagation();
   const open = saveMenu.hidden;

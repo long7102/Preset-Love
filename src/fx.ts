@@ -112,7 +112,10 @@ export function formatDate(iso: string): string {
   return m ? `${m[3]}.${m[2]}.${m[1]}` : '';
 }
 
-function drawText(ctx: CanvasRenderingContext2D, spec: FrameSpec, w: number, h: number, lines: string[], style: TextStyle, at: { x: number; y: number } | null): void {
+/** Chữ do người dùng đặt: vị trí (tỉ lệ trên cả khung), hệ số phóng, góc xoay (radian). */
+export interface TextAt { x: number; y: number; s: number; r: number }
+
+function drawText(ctx: CanvasRenderingContext2D, spec: FrameSpec, w: number, h: number, lines: string[], style: TextStyle, at: TextAt | null): void {
   const W = w + spec.l + spec.r;
   const H = h + spec.t + spec.b;
   const u = Math.min(w, h);
@@ -142,7 +145,7 @@ function drawText(ctx: CanvasRenderingContext2D, spec: FrameSpec, w: number, h: 
   const bandSize = Math.min(spec.b * 0.2, u * 0.06);
   // Kiểu chữ chỉ quyết định phông và cỡ; vị trí là chỗ người dùng kéo tới, mặc định ở giữa dải dưới (hoặc đáy ảnh)
   const base = inBand ? Math.max(bandSize, u * 0.04) : u * 0.045;
-  const size = style === 'center' ? base * 1.25 : base;
+  const size = (style === 'center' ? base * 1.25 : base) * (at ? at.s : 1);
   const step = size * 1.45;
   const cx = at ? at.x * W : area.x + area.w / 2;
   const cy = at ? at.y * H : inBand ? area.y + area.h / 2 : area.y + area.h - pad * 0.9 - ((lines.length - 1) * step) / 2 - size * 0.4;
@@ -153,13 +156,13 @@ function drawText(ctx: CanvasRenderingContext2D, spec: FrameSpec, w: number, h: 
     ctx.shadowBlur = u * 0.016;
   } else ctx.shadowBlur = 0;
   ctx.translate(cx, cy);
-  if (style === 'tilt') ctx.rotate(-0.07);
+  ctx.rotate((style === 'tilt' ? -0.07 : 0) + (at ? at.r : 0));
   block(size, style === 'center' ? 800 : 500, step, 'center', 0, 0);
   ctx.restore();
 }
 
 /** Vẽ khung và chữ. ctx đã co giãn sao cho 1 đơn vị = 1 điểm ảnh gốc; ảnh nằm ở (spec.l, spec.t), kích thước w × h. */
-export function drawFrame(ctx: CanvasRenderingContext2D, spec: FrameSpec, w: number, h: number, lines: string[], style: TextStyle, at: { x: number; y: number } | null = null): void {
+export function drawFrame(ctx: CanvasRenderingContext2D, spec: FrameSpec, w: number, h: number, lines: string[], style: TextStyle, at: TextAt | null = null): void {
   const W = w + spec.l + spec.r;
   const H = h + spec.t + spec.b;
   const u = Math.min(w, h);

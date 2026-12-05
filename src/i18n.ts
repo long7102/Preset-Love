@@ -69,7 +69,7 @@ const dict: Record<string, [string, string]> = {
   'frame.reel': ['Cuộn phim', 'Film reel'],
   roundCorners: ['Bo góc', 'Round corners'],
   moveText: ['Kéo chữ', 'Move text'],
-  moveTextHint: ['Chạm hoặc kéo trên ảnh để đặt chữ', 'Tap or drag on the photo to place the text'],
+  moveTextHint: ['Kéo để dời chữ. Hai ngón: chụm để to nhỏ, xoay để nghiêng.', 'Drag to move the text. Two fingers: pinch to resize, twist to rotate.'],
   moveReset: ['Về chỗ cũ', 'Reset position'],
   tone0: ['Đen', 'Black'], tone1: ['Nâu socola', 'Chocolate'], tone2: ['Nâu', 'Brown'], tone3: ['Đất nung', 'Rust'],
   tone4: ['Xám xanh', 'Sage'], tone5: ['Trắng kem', 'Cream'], tone6: ['Xanh rêu', 'Green'], tone7: ['Hồng phấn', 'Blush'],

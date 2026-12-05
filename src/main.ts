@@ -29,7 +29,7 @@ import { clearDraft, loadDraft, loadDraftMeta, saveDraftImage, saveDraftMeta, ty
 interface UserPreset { id: string; name: string; p: Params }
 
 const state = {
-  fx: { frame: 'none' as FrameKind, caption: '', date: '', tstyle: 'bottom' as TextStyle, leak: 0, seed: 0, round: false, tone: 0, tx: null as number | null, ty: null as number | null },
+  fx: { frame: 'none' as FrameKind, caption: '', date: '', tstyle: 'bottom' as TextStyle, leak: 0, seed: 0, round: false, tone: 0, tx: null as number | null, ty: null as number | null, ts: 1, tr: 0 },
   shot: false, // ảnh vừa chụp bằng camera trong app
   stampDate: new Date(),
   params: cloneParams(DEFAULTS),
@@ -167,8 +167,8 @@ function captionLines(fx: FxState = state.fx): string[] {
 }
 
 /** Vị trí chữ do người dùng kéo tới (tỉ lệ trên cả khung), hoặc null = theo kiểu chữ. */
-function textAt(fx: FxState = state.fx): { x: number; y: number } | null {
-  return fx.tx != null && fx.ty != null ? { x: fx.tx, y: fx.ty } : null;
+function textAt(fx: FxState = state.fx): { x: number; y: number; s: number; r: number } | null {
+  return fx.tx != null && fx.ty != null ? { x: fx.tx, y: fx.ty, s: fx.ts, r: fx.tr } : null;
 }
 
 function blendOpts(fx: FxState = state.fx) {
@@ -180,7 +180,7 @@ function paintFx(): void {
   const iw = renderer.imgW;
   const ih = renderer.imgH;
   const fxk = [iw, ih, frame.clientWidth, frame.clientHeight, renderer.canvas.width, renderer.canvas.height, window.devicePixelRatio, getLang(), fontTick,
-    state.fx.frame, state.fx.caption, state.fx.date, state.fx.tstyle, state.fx.leak, state.fx.seed, state.fx.round, state.fx.tone, state.fx.tx, state.fx.ty].join('|');
+    state.fx.frame, state.fx.caption, state.fx.date, state.fx.tstyle, state.fx.leak, state.fx.seed, state.fx.round, state.fx.tone, state.fx.tx, state.fx.ty, state.fx.ts, state.fx.tr].join('|');
   if (fxk === fxKey) return;
   fxKey = fxk;
   const spec = frameSpec(state.fx, iw, ih);
@@ -213,7 +213,7 @@ function stampMode(id: string | null = state.activePreset): number {
   return pr?.stamp || 0;
 }
 // ---------- Hoàn tác / làm lại ----------
-const FX_DEFAULT = { frame: 'none' as FrameKind, caption: '', date: '', tstyle: 'bottom' as TextStyle, leak: 0, seed: 0, round: false, tone: 0, tx: null as number | null, ty: null as number | null };
+const FX_DEFAULT = { frame: 'none' as FrameKind, caption: '', date: '', tstyle: 'bottom' as TextStyle, leak: 0, seed: 0, round: false, tone: 0, tx: null as number | null, ty: null as number | null, ts: 1, tr: 0 };
 const snapOf = (): string => JSON.stringify({ p: state.params, id: state.activePreset, k: state.intensity, fx: state.fx });
 let undoStack: string[] = [];
 let redoStack: string[] = [];
@@ -1010,19 +1010,66 @@ function syncTextDrag(): void {
   textDot.style.top = `${(a ? a.y : 0.9) * 100}%`;
 }
 {
-  let id = -1;
-  const place = (e: PointerEvent): void => {
+  // Một ngón: dời chữ. Hai ngón: chụm để to nhỏ, xoay để nghiêng chữ. Trên máy tính: kéo chuột, cuộn để đổi cỡ, Shift + cuộn để xoay.
+  const ptrs = new Map<number, { x: number; y: number }>();
+  let g = { cx: 0, cy: 0, tx: 0.5, ty: 0.9, d: 1, a: 0, s: 1, r: 0 };
+  const stat = (): { cx: number; cy: number; d: number; a: number } => {
+    const [p, q] = [...ptrs.values()];
+    return q
+      ? { cx: (p.x + q.x) / 2, cy: (p.y + q.y) / 2, d: Math.hypot(q.x - p.x, q.y - p.y) || 1, a: Math.atan2(q.y - p.y, q.x - p.x) }
+      : { cx: p.x, cy: p.y, d: 1, a: 0 };
+  };
+  const rebase = (): void => {
+    const st = stat();
+    g = { cx: st.cx, cy: st.cy, tx: state.fx.tx ?? 0.5, ty: state.fx.ty ?? 0.9, d: st.d, a: st.a, s: state.fx.ts, r: state.fx.tr };
+  };
+  const apply = (): void => {
     const r = textDrag.getBoundingClientRect();
-    state.fx.tx = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
-    state.fx.ty = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+    const st = stat();
+    const fx = state.fx;
+    fx.tx = Math.min(1, Math.max(0, g.tx + (st.cx - g.cx) / r.width));
+    fx.ty = Math.min(1, Math.max(0, g.ty + (st.cy - g.cy) / r.height));
+    if (ptrs.size >= 2) {
+      fx.ts = Math.min(5, Math.max(0.3, g.s * (st.d / g.d)));
+      fx.tr = g.r + (st.a - g.a);
+    }
     syncTextDrag();
     schedule();
   };
-  textDrag.addEventListener('pointerdown', (e) => { id = e.pointerId; textDrag.setPointerCapture(id); place(e); });
-  textDrag.addEventListener('pointermove', (e) => { if (e.pointerId === id) place(e); });
-  const end = (e: PointerEvent): void => { if (e.pointerId === id) { id = -1; if (state.tab === 'frame') showTab('frame'); } };
+  textDrag.addEventListener('pointerdown', (e) => {
+    textDrag.setPointerCapture(e.pointerId);
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ptrs.size === 1 && state.fx.tx == null) {
+      // lần đầu: chữ nhảy tới chỗ chạm
+      const r = textDrag.getBoundingClientRect();
+      state.fx.tx = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+      state.fx.ty = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+      syncTextDrag();
+      schedule();
+    }
+    rebase();
+  });
+  textDrag.addEventListener('pointermove', (e) => {
+    if (!ptrs.has(e.pointerId)) return;
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    apply();
+  });
+  const end = (e: PointerEvent): void => {
+    if (!ptrs.delete(e.pointerId)) return;
+    if (ptrs.size) rebase();
+    else if (state.tab === 'frame') showTab('frame');
+  };
   textDrag.addEventListener('pointerup', end);
   textDrag.addEventListener('pointercancel', end);
+  textDrag.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const fx = state.fx;
+    if (fx.tx == null) { fx.tx = 0.5; fx.ty = 0.9; }
+    if (e.shiftKey) fx.tr += (e.deltaY > 0 ? 1 : -1) * 0.08;
+    else fx.ts = Math.min(5, Math.max(0.3, fx.ts * (e.deltaY > 0 ? 0.92 : 1.08)));
+    syncTextDrag();
+    schedule();
+  }, { passive: false });
 }
 
 let frameCatsX = 0;
@@ -1105,7 +1152,7 @@ function tabFrame(): void {
   mv.append(mvBtn);
   if (fx.tx != null) {
     const rs = h('button', 'chip', t('moveReset'));
-    rs.addEventListener('click', () => { fx.tx = null; fx.ty = null; rs.remove(); syncTextDrag(); schedule(); });
+    rs.addEventListener('click', () => { fx.tx = null; fx.ty = null; fx.ts = 1; fx.tr = 0; rs.remove(); syncTextDrag(); schedule(); });
     mv.append(rs);
   }
   bodyEl.append(mv);

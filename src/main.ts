@@ -1113,10 +1113,10 @@ async function exportBlob(): Promise<Blob> {
 async function saveAll(): Promise<void> {
   if (!state.loaded || batch.length < 2) return;
   btnSave.disabled = true;
+  const cur = lookNow();
+  batchLook[batchIdx] = cur;
   try {
     const files: File[] = [];
-    const cur = lookNow();
-    batchLook[batchIdx] = cur;
     for (const [i, c] of batch.entries()) {
       const lk = batchLook[i] ?? cur;
       state.params = cloneParams(lk.p);
@@ -1124,9 +1124,6 @@ async function saveAll(): Promise<void> {
       renderer.setImage(c);
       files.push(new File([await withBusy(`${t('busySave')} ${i + 1}/${batch.length}`, exportBlob)], `preset-love-${Date.now()}-${i + 1}.jpg`, { type: 'image/jpeg' }));
     }
-    state.params = cloneParams(cur.p);
-    state.shot = cur.shot;
-    renderer.setImage(batch[batchIdx]);
     try {
       if (navigator.canShare?.({ files })) {
         await navigator.share({ files });
@@ -1150,6 +1147,9 @@ async function saveAll(): Promise<void> {
   } catch {
     toast(t('saveFail'));
   } finally {
+    // Dù xuất xong hay lỗi giữa chừng, trả editor về đúng ảnh và bộ lọc đang xem
+    state.params = cloneParams(cur.p);
+    state.shot = cur.shot;
     renderer.setImage(batch[batchIdx] ?? batch[0]);
     btnSave.disabled = false;
     layout();
@@ -1393,11 +1393,12 @@ const camera = new Camera({
   onCapture: (frameCanvas, params, presetId, stamp = true, strip = false) => {
     setSource(fitToCanvas(frameCanvas, frameCanvas.width, frameCanvas.height));
     // Dải photobooth: chưa có khung nào đè lên, mở sẵn tab Khung để em tự chọn
-    state.fx.frame = 'none';
+    if (strip) state.fx.frame = 'none';
     state.shot = stamp;
     state.params = params;
     state.activePreset = presetId;
     state.intensity = 1;
+    histReset(); // mốc hoàn tác là ảnh vừa chụp với bộ lọc đang chọn, không phải ảnh gốc trống
     schedule();
     showTab(strip ? 'frame' : 'presets');
     if (strip) toast(t('boothReady'), 3500);
@@ -1433,7 +1434,22 @@ function askTour(): void {
   const yes = document.createElement('button');
   yes.className = 'btn primary';
   yes.textContent = t('tour.askYes');
-  const close = (): void => wrap.remove();
+  const onKey = (e: KeyboardEvent): void => {
+    if (e.key === 'Escape') close();
+    else if (e.key === 'Tab') {
+      // giữ focus trong hộp thoại
+      e.preventDefault();
+      (document.activeElement === no ? yes : no).focus();
+    }
+  };
+  const close = (): void => {
+    document.removeEventListener('keydown', onKey);
+    wrap.remove();
+  };
+  document.addEventListener('keydown', onKey);
+  wrap.addEventListener('click', (e) => {
+    if (e.target === wrap) close();
+  });
   no.addEventListener('click', close);
   yes.addEventListener('click', () => {
     close();

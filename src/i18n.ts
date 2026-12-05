@@ -142,6 +142,7 @@ const dict: Record<string, [string, string]> = {
   camExposure: ['Độ sáng', 'Exposure'],
   camFlashNo: ['Camera sau của iPhone chưa cho bật đèn flash trong web. Em dùng camera trước, màn hình sẽ sáng lên thay đèn nhé.', 'The rear camera flash cannot be used from a web page on iPhone. Use the front camera for a screen flash.'],
   camUnsupported: ['Chưa mở được camera. Em mở app bằng link https (link GitHub Pages anh gửi) nhé.', 'Cannot open the camera. Open the app over https (for example the GitHub Pages link).'],
+  camBusy: ['Camera đang được app khác dùng. Em tắt app đó (Zalo, FaceTime...) rồi mở lại nhé.', 'The camera is in use by another app. Close it (Zalo, FaceTime...) and try again.'],
   camNone: ['Máy này không có camera em ơi.', 'No camera found on this device.'],
 
   'tab.presets': ['Bộ lọc', 'Filters'],

@@ -23,7 +23,7 @@ npm run dev
 1. Tạo repo trên GitHub, đẩy code lên nhánh `main`.
 2. Vào **Settings → Pages → Source: GitHub Actions**.
 3. Mỗi lần push, workflow `.github/workflows/deploy.yml` sẽ tự build và deploy.
-4. Link có dạng `https://<tên-bạn>.github.io/<tên-repo>/` — gửi link này cho bạn bè.
+4. Link có dạng `https://<tên-em>.github.io/<tên-repo>/` — gửi link này cho người thân.
 
 ## Cài như một app
 - **iPhone**: mở link bằng **Safari** → nút Chia sẻ → **Thêm vào Màn hình chính**.
@@ -42,7 +42,7 @@ npm run dev
 ## Quyền riêng tư
 
 - Ảnh được xử lý hoàn toàn trên máy. App không gửi dữ liệu đi đâu cả (không có máy chủ, không thống kê, không quảng cáo).
-- App chỉ đọc đúng tấm ảnh bạn chọn, không truy cập cả thư viện ảnh. Camera chỉ bật khi bạn bấm "Chụp ảnh", và tắt khi đóng hoặc khi thoát khỏi app.
-- Trên máy chỉ lưu: ngôn ngữ, các bộ lọc bạn tự lưu, và 12 ảnh gần đây (bản thu nhỏ). Có nút "Xoá lịch sử ảnh" trong mục ảnh gần đây.
+- App chỉ đọc đúng tấm ảnh em chọn, không truy cập cả thư viện ảnh. Camera chỉ bật khi em bấm "Chụp ảnh", và tắt khi đóng hoặc khi thoát khỏi app.
+- Trên máy chỉ lưu: ngôn ngữ, các bộ lọc em tự lưu, và 12 ảnh gần đây (bản thu nhỏ). Có nút "Xoá lịch sử ảnh" trong mục ảnh gần đây.
 - Bản chạy thật có chính sách bảo mật nội dung (CSP) chỉ cho phép tải tài nguyên của chính app, chặn mọi kết nối ra ngoài.
 - Tên các bộ lọc phim/máy ảnh chỉ mang tính gợi ý phong cách, không liên kết hay được xác nhận bởi các hãng.

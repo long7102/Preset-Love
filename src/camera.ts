@@ -68,6 +68,7 @@ export class Camera {
   private stage = $<HTMLElement>('camStage');
   private video = $<HTMLVideoElement>('camVideo');
   private msgEl = $<HTMLElement>('camMsg');
+  private nativeEl = $<HTMLElement>('camNative');
   private listEl = $<HTMLElement>('camPresets');
   private shutter = $<HTMLButtonElement>('camShutter');
   private gridEl = $<SVGElement>('camGrid');
@@ -297,7 +298,7 @@ export class Camera {
     this.msgEl.textContent = text;
     this.msgEl.hidden = !text;
     // Khi camera trong app không mở được, cho đường lui: dùng app Camera của máy
-    $<HTMLElement>('camNative').hidden = !fallback;
+    this.nativeEl.hidden = !fallback;
   }
 
   private stopStream(): void {
@@ -339,7 +340,8 @@ export class Camera {
       this.loop();
     } catch (e) {
       const name = (e as DOMException).name;
-      this.msg(this.hooks.t(name === 'NotFoundError' ? 'camNone' : name === 'NotAllowedError' ? 'camDenied' : 'camUnsupported'), true);
+      const key = name === 'NotFoundError' ? 'camNone' : name === 'NotAllowedError' ? 'camDenied' : name === 'NotReadableError' || name === 'AbortError' ? 'camBusy' : 'camUnsupported';
+      this.msg(this.hooks.t(key), true);
     }
   }
 

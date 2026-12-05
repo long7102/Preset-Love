@@ -3,10 +3,25 @@
 
 export type FrameKind =
   | 'none' | 'white' | 'black' | 'polaroid' | 'instax' | 'film' | 'matte'
-  | 'rounded' | 'blush' | 'postage' | 'negative' | 'cinema';
+  | 'rounded' | 'blush' | 'postage' | 'negative' | 'cinema' | 'booth' | 'reel';
 export const FRAMES: FrameKind[] = [
-  'none', 'white', 'black', 'polaroid', 'instax', 'matte', 'rounded', 'blush', 'postage', 'film', 'negative', 'cinema',
+  'none', 'white', 'black', 'polaroid', 'instax', 'matte', 'rounded', 'blush', 'booth', 'reel', 'postage', 'film', 'negative', 'cinema',
 ];
+
+/** Màu khung photobooth, chọn được bằng chấm màu. */
+export const BOOTH_TONES: { bg: string; ink: string }[] = [
+  { bg: '#111111', ink: '#f1ede2' },
+  { bg: '#3b2b27', ink: '#f1ede2' },
+  { bg: '#5e4636', ink: '#f1ede2' },
+  { bg: '#a8512f', ink: '#fbf1e6' },
+  { bg: '#aaa58f', ink: '#2b2722' },
+  { bg: '#faf8f2', ink: '#2b2722' },
+  { bg: '#2f4a3a', ink: '#f1ede2' },
+  { bg: '#f0c6cf', ink: '#5a2f3a' },
+];
+/** Phần của FxState mà việc dựng khung cần biết. */
+export interface FrameLook { frame: FrameKind; round: boolean; tone: number }
+const ROUNDABLE: FrameKind[] = ['white', 'black', 'polaroid', 'instax'];
 
 export type TextStyle = 'bottom' | 'left' | 'right' | 'vertical' | 'center' | 'tilt';
 export const TEXT_STYLES: TextStyle[] = ['bottom', 'left', 'right', 'vertical', 'center', 'tilt'];
@@ -26,12 +41,19 @@ export interface FrameSpec {
   outer: number;
 }
 
-export function frameSpec(kind: FrameKind, w: number, h: number): FrameSpec {
+export function frameSpec(look: FrameLook, w: number, h: number): FrameSpec {
+  const kind = look.frame;
   const u = Math.min(w, h);
   const s = (l: number, t: number, r: number, b: number, color: string, ink = '#2b2722', rad = 0): FrameSpec => ({
     kind, l: l * u, t: t * u, r: r * u, b: b * u, color, ink, rad: rad * u, outer: rad ? (rad + Math.min(l, t, r)) * u : 0,
   });
+  const base = ((): FrameSpec => {
   switch (kind) {
+    case 'booth': {
+      const tn = BOOTH_TONES[look.tone] ?? BOOTH_TONES[0];
+      return s(0.04, 0.04, 0.04, 0.17, tn.bg, tn.ink, 0.022);
+    }
+    case 'reel': return s(0.1, 0.04, 0.1, 0.15, '#0d0d0d', '#f1ede2', 0.02);
     case 'white': return s(0.045, 0.045, 0.045, 0.045, '#fbfaf6');
     case 'black': return s(0.045, 0.045, 0.045, 0.045, '#0b0b0b', '#f1ede2');
     case 'polaroid': return s(0.07, 0.07, 0.07, 0.27, '#f3efe4');
@@ -45,6 +67,12 @@ export function frameSpec(kind: FrameKind, w: number, h: number): FrameSpec {
     case 'cinema': return s(0, 0.14, 0, 0.17, '#000', '#f1ede2');
     default: return s(0, 0, 0, 0, '#000');
   }
+  })();
+  if (look.round && !base.rad && ROUNDABLE.includes(kind)) {
+    base.rad = 0.05 * u;
+    base.outer = base.rad + Math.min(base.l, base.t, base.r);
+  }
+  return base;
 }
 
 export interface BlendOpts {
@@ -86,7 +114,7 @@ export function formatDate(iso: string): string {
   return m ? `${m[3]}.${m[2]}.${m[1]}` : '';
 }
 
-function drawText(ctx: CanvasRenderingContext2D, spec: FrameSpec, w: number, h: number, lines: string[], style: TextStyle): void {
+function drawText(ctx: CanvasRenderingContext2D, spec: FrameSpec, w: number, h: number, lines: string[], style: TextStyle, at: { x: number; y: number } | null): void {
   const W = w + spec.l + spec.r;
   const H = h + spec.t + spec.b;
   const u = Math.min(w, h);
@@ -114,6 +142,25 @@ function drawText(ctx: CanvasRenderingContext2D, spec: FrameSpec, w: number, h: 
   };
   const pad = u * 0.05;
   const bandSize = Math.min(spec.b * 0.2, u * 0.06);
+
+  if (at) {
+    // chữ do người dùng đặt: giữa điểm đã kéo tới, giữ phông của kiểu đang chọn
+    const cx = at.x * W;
+    const cy = at.y * H;
+    const onPhoto = cx >= spec.l && cx <= spec.l + w && cy >= spec.t && cy <= spec.t + h;
+    ctx.fillStyle = onPhoto ? '#fff' : spec.ink;
+    if (onPhoto) {
+      ctx.shadowColor = 'rgba(0,0,0,0.6)';
+      ctx.shadowBlur = u * 0.016;
+    }
+    const size = style === 'center' ? u * 0.085 : inBand ? Math.max(bandSize, u * 0.04) : u * 0.05;
+    ctx.translate(cx, cy);
+    if (style === 'vertical') ctx.rotate(-Math.PI / 2);
+    else if (style === 'tilt') ctx.rotate(-0.07);
+    block(size, style === 'center' ? 800 : 600, size * 1.4, 'center', 0, 0);
+    ctx.restore();
+    return;
+  }
 
   switch (style) {
     case 'left': {
@@ -166,7 +213,7 @@ function drawText(ctx: CanvasRenderingContext2D, spec: FrameSpec, w: number, h: 
 }
 
 /** Vẽ khung và chữ. ctx đã co giãn sao cho 1 đơn vị = 1 điểm ảnh gốc; ảnh nằm ở (spec.l, spec.t), kích thước w × h. */
-export function drawFrame(ctx: CanvasRenderingContext2D, spec: FrameSpec, w: number, h: number, lines: string[], style: TextStyle): void {
+export function drawFrame(ctx: CanvasRenderingContext2D, spec: FrameSpec, w: number, h: number, lines: string[], style: TextStyle, at: { x: number; y: number } | null = null): void {
   const W = w + spec.l + spec.r;
   const H = h + spec.t + spec.b;
   const u = Math.min(w, h);
@@ -192,21 +239,23 @@ export function drawFrame(ctx: CanvasRenderingContext2D, spec: FrameSpec, w: num
       }
     }
   }
-  if (spec.kind === 'negative') {
+  if (spec.kind === 'negative' || spec.kind === 'reel') {
     // lỗ xỏ dọc hai bên và số khung màu cam ở mép dưới
     const hw = spec.l * 0.34;
     const hh = hw * 1.5;
     const pitch = hh * 1.9;
-    ctx.fillStyle = '#e9d8b8';
+    ctx.fillStyle = spec.kind === 'reel' ? '#e9e2cf' : '#e9d8b8';
     for (let y = pitch / 2; y < H; y += pitch) {
       ctx.beginPath(); roundRectPath(ctx, (spec.l - hw) / 2, y, hw, hh, hw * 0.2); ctx.fill();
       ctx.beginPath(); roundRectPath(ctx, W - spec.r + (spec.r - hw) / 2, y, hw, hh, hw * 0.2); ctx.fill();
     }
+    if (spec.kind === 'negative') {
     ctx.fillStyle = '#ff9a3c';
     ctx.font = `600 ${spec.b * 0.62}px ui-monospace, monospace`; // taste-skill-ignore
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
     ctx.fillText('▸ 12   ▸ 12A', spec.l, H - spec.b / 2);
+    }
   }
   if (spec.kind === 'postage') {
     // mép tem răng cưa: các chấm tối dọc theo viền ngoài
@@ -229,7 +278,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, spec: FrameSpec, w: num
     const g = spec.l * 0.22;
     ctx.strokeRect(spec.l - g, spec.t - g, w + g * 2, h + g * 2);
   }
-  if (lines.length) drawText(ctx, spec, w, h, lines, style);
+  if (lines.length) drawText(ctx, spec, w, h, lines, style, at);
   ctx.restore();
 }
 

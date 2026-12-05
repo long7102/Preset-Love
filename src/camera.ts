@@ -64,7 +64,9 @@ function boothOpts(n: number): BoothOpt[] {
   if (n === 4) return [{ label: '4:3', ratio: 4 / 3, layout: 'strip' }, { label: '3:4', ratio: 3 / 4, layout: 'grid' }];
   return [{ label: '4:3', ratio: 4 / 3, layout: 'strip' }, { label: '3:4', ratio: 3 / 4, layout: 'row' }];
 }
-interface BoothCell { src: HTMLCanvasElement; zoom: number; ox: number; oy: number }
+interface BoothCell { src: HTMLCanvasElement; zoom: number; ox: number; oy: number; flip: boolean; light: number }
+interface BoothStyle { gap: string; round: boolean }
+const GAP_COLORS = ['#f3efe4', '#ffffff', '#111111', '#3b2b27', '#a8512f', '#2f4a3a', '#f0c6cf'];
 interface BoothGeom { W: number; H: number; cw: number; ch: number; pos: (i: number) => { x: number; y: number } }
 
 /** Kích thước và vị trí các ô theo bố cục. Hàng cuối ít ô hơn thì căn giữa. */
@@ -103,19 +105,52 @@ function clampCell(c: BoothCell, g: BoothGeom): void {
   c.ox = r.sx > 0 ? Math.max(-r.sx / g.cw, Math.min(r.sx / g.cw, c.ox)) : 0;
   c.oy = r.sy > 0 ? Math.max(-r.sy / g.ch, Math.min(r.sy / g.ch, c.oy)) : 0;
 }
-function drawBooth(ctx: CanvasRenderingContext2D, cells: BoothCell[], g: BoothGeom): void {
-  ctx.fillStyle = '#f3efe4';
+function drawBooth(ctx: CanvasRenderingContext2D, cells: BoothCell[], g: BoothGeom, st: BoothStyle): void {
+  ctx.fillStyle = st.gap;
   ctx.fillRect(0, 0, g.W, g.H);
+  const rad = st.round ? g.cw * 0.06 : 0;
   cells.forEach((c, i) => {
     clampCell(c, g);
     const p = g.pos(i);
     const r = cellRect(c, g);
     ctx.save();
     ctx.beginPath();
-    ctx.rect(p.x, p.y, g.cw, g.ch);
+    if (rad) {
+      const k = Math.min(rad, g.cw / 2, g.ch / 2);
+      ctx.moveTo(p.x + k, p.y);
+      ctx.arcTo(p.x + g.cw, p.y, p.x + g.cw, p.y + g.ch, k);
+      ctx.arcTo(p.x + g.cw, p.y + g.ch, p.x, p.y + g.ch, k);
+      ctx.arcTo(p.x, p.y + g.ch, p.x, p.y, k);
+      ctx.arcTo(p.x, p.y, p.x + g.cw, p.y, k);
+      ctx.closePath();
+    } else ctx.rect(p.x, p.y, g.cw, g.ch);
     ctx.clip();
-    ctx.drawImage(c.src, p.x + r.dx + c.ox * g.cw, p.y + r.dy + c.oy * g.ch, r.dw, r.dh);
+    if (c.flip) {
+      ctx.translate(p.x + g.cw / 2, 0);
+      ctx.scale(-1, 1);
+      ctx.translate(-(p.x + g.cw / 2), 0);
+    }
+    const dx = (c.flip ? -c.ox : c.ox) * g.cw;
+    ctx.drawImage(c.src, p.x + r.dx + dx, p.y + r.dy + c.oy * g.ch, r.dw, r.dh);
     ctx.restore();
+    if (c.light) {
+      // chỉnh sáng/tối riêng từng ảnh bằng một lớp phủ mờ (canvas không dùng được bộ lọc trên mọi máy)
+      ctx.save();
+      ctx.beginPath();
+      if (rad) {
+        const k = Math.min(rad, g.cw / 2, g.ch / 2);
+        ctx.moveTo(p.x + k, p.y);
+        ctx.arcTo(p.x + g.cw, p.y, p.x + g.cw, p.y + g.ch, k);
+        ctx.arcTo(p.x + g.cw, p.y + g.ch, p.x, p.y + g.ch, k);
+        ctx.arcTo(p.x, p.y + g.ch, p.x, p.y, k);
+        ctx.arcTo(p.x, p.y, p.x + g.cw, p.y, k);
+        ctx.closePath();
+      } else ctx.rect(p.x, p.y, g.cw, g.ch);
+      ctx.clip();
+      ctx.fillStyle = c.light > 0 ? `rgba(255,255,255,${c.light * 0.5})` : `rgba(0,0,0,${-c.light * 0.55})`;
+      ctx.fillRect(p.x, p.y, g.cw, g.ch);
+      ctx.restore();
+    }
   });
 }
 
@@ -900,8 +935,10 @@ export class Camera {
     let ar = opts[oi].ratio;
     let layout: BoothLayout = opts[oi].layout;
     const baseOf = (): number => Math.round(Math.min(frames[0].width, frames[0].height * ar));
-    const cells: BoothCell[] = frames.map((src) => ({ src, zoom: 1, ox: 0, oy: 0 }));
+    const cells: BoothCell[] = frames.map((src) => ({ src, zoom: 1, ox: 0, oy: 0, flip: false, light: 0 }));
     let sel = 0;
+    const style: BoothStyle = { gap: GAP_COLORS[0], round: false };
+    let swapArmed = false;
 
     const ov = document.createElement('div');
     ov.id = 'boothEdit';
@@ -929,6 +966,40 @@ export class Camera {
       chips.push(b);
       layRow.append(b);
     });
+    // Màu khe, bo góc ô, lật, đổi chỗ
+    const styleRow = document.createElement('div');
+    styleRow.className = 'be-row';
+    const gapBtns = GAP_COLORS.map((col) => {
+      const b = document.createElement('button');
+      b.className = 'swatch';
+      b.style.background = col;
+      b.setAttribute('aria-label', t('editGap'));
+      b.addEventListener('click', () => { style.gap = col; paint(); });
+      styleRow.append(b);
+      return b;
+    });
+    const mkChip = (label: string, fn: () => void): HTMLButtonElement => {
+      const b = document.createElement('button');
+      b.className = 'chip';
+      b.textContent = label;
+      b.addEventListener('click', fn);
+      return b;
+    };
+    const roundChip = mkChip(t('editRound'), () => { style.round = !style.round; paint(); });
+    const flipChip = mkChip(t('editFlip'), () => { cells[sel].flip = !cells[sel].flip; paint(); });
+    const swapChip = mkChip(t('editSwap'), () => { swapArmed = !swapArmed; paint(); });
+    const toolRow = document.createElement('div');
+    toolRow.className = 'be-row';
+    toolRow.append(roundChip, flipChip, swapChip);
+    const lightWrap = document.createElement('div');
+    lightWrap.className = 'be-zoom';
+    const light = document.createElement('input');
+    light.type = 'range';
+    light.min = '-100';
+    light.max = '100';
+    light.value = '0';
+    light.setAttribute('aria-label', t('editLight'));
+    lightWrap.append(light);
     const zoomWrap = document.createElement('div');
     zoomWrap.className = 'be-zoom';
     const zoom = document.createElement('input');
@@ -947,7 +1018,7 @@ export class Camera {
     done.className = 'btn primary';
     done.textContent = t('editDone');
     actions.append(back, done);
-    ov.append(hint, stage, layRow, zoomWrap, actions);
+    ov.append(hint, stage, layRow, styleRow, toolRow, zoomWrap, lightWrap, actions);
     this.root.append(ov);
     this.editing = true;
 
@@ -959,13 +1030,18 @@ export class Camera {
       cv.height = Math.max(1, Math.round(geom.H * k));
       const ctx = cv.getContext('2d')!;
       ctx.scale(k, k);
-      drawBooth(ctx, cells, geom);
+      drawBooth(ctx, cells, geom, style);
       const p = geom.pos(sel);
       ctx.strokeStyle = '#e0a030';
       ctx.lineWidth = Math.max(3, geom.cw * 0.012);
       ctx.strokeRect(p.x + ctx.lineWidth / 2, p.y + ctx.lineWidth / 2, geom.cw - ctx.lineWidth, geom.ch - ctx.lineWidth);
       chips.forEach((b, i) => b.classList.toggle('active', i === oi));
       zoom.value = String(Math.round(cells[sel].zoom * 100));
+      light.value = String(Math.round(cells[sel].light * 100));
+      gapBtns.forEach((b, i) => b.classList.toggle('active', GAP_COLORS[i] === style.gap));
+      roundChip.classList.toggle('active', style.round);
+      flipChip.classList.toggle('active', cells[sel].flip);
+      swapChip.classList.toggle('active', swapArmed);
     };
 
     // Kéo để dời ảnh trong ô đang chạm
@@ -983,6 +1059,13 @@ export class Camera {
     cv.addEventListener('pointerdown', (e) => {
       const i = cellAt(e);
       if (i < 0) return;
+      if (swapArmed && i !== sel) {
+        [cells[sel], cells[i]] = [cells[i], cells[sel]];
+        swapArmed = false;
+        sel = i;
+        paint();
+        return;
+      }
       sel = i;
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
       cv.setPointerCapture(e.pointerId);
@@ -1008,6 +1091,7 @@ export class Camera {
       clampCell(c, geom);
       paint();
     });
+    light.addEventListener('input', () => { cells[sel].light = Number(light.value) / 100; paint(); });
     paint();
 
     return new Promise((resolve) => {
@@ -1017,7 +1101,7 @@ export class Camera {
           out = document.createElement('canvas');
           out.width = geom.W;
           out.height = geom.H;
-          drawBooth(out.getContext('2d')!, cells, geom);
+          drawBooth(out.getContext('2d')!, cells, geom, style);
         }
         this.editing = false;
         ov.remove();

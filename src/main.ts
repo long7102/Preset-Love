@@ -12,7 +12,7 @@ import { Collage } from './collage';
 import { drawStamp, stampReady } from './stamp';
 import { showSocial } from './social';
 import { extractLook } from './extract';
-import { FRAMES, FrameKind, TEXT_STYLES, TextStyle, drawBlend, drawFrame, formatDate, frameSpec, fxFontsReady, STYLE_FONT } from './fx';
+import { BOOTH_TONES, FRAMES, FrameKind, TEXT_STYLES, TextStyle, drawBlend, drawFrame, formatDate, frameSpec, fxFontsReady, STYLE_FONT } from './fx';
 import { canisterSvg } from './film';
 import { isStandalone, showGuide } from './guide';
 import { markTourSeen, startTour, tourSeen } from './tour';
@@ -29,7 +29,7 @@ import { clearDraft, loadDraft, loadDraftMeta, saveDraftImage, saveDraftMeta, ty
 interface UserPreset { id: string; name: string; p: Params }
 
 const state = {
-  fx: { frame: 'none' as FrameKind, caption: '', date: '', tstyle: 'bottom' as TextStyle, leak: 0, seed: 0 },
+  fx: { frame: 'none' as FrameKind, caption: '', date: '', tstyle: 'bottom' as TextStyle, leak: 0, seed: 0, round: false, tone: 0, tx: null as number | null, ty: null as number | null },
   shot: false, // ảnh vừa chụp bằng camera trong app
   stampDate: new Date(),
   params: cloneParams(DEFAULTS),
@@ -166,6 +166,11 @@ function captionLines(fx: FxState = state.fx): string[] {
   return [fx.caption.trim(), formatDate(fx.date)].filter(Boolean);
 }
 
+/** Vị trí chữ do người dùng kéo tới (tỉ lệ trên cả khung), hoặc null = theo kiểu chữ. */
+function textAt(fx: FxState = state.fx): { x: number; y: number } | null {
+  return fx.tx != null && fx.ty != null ? { x: fx.tx, y: fx.ty } : null;
+}
+
 function blendOpts(fx: FxState = state.fx) {
   return { leak: fx.leak, seed: fx.seed };
 }
@@ -175,10 +180,10 @@ function paintFx(): void {
   const iw = renderer.imgW;
   const ih = renderer.imgH;
   const fxk = [iw, ih, frame.clientWidth, frame.clientHeight, renderer.canvas.width, renderer.canvas.height, window.devicePixelRatio, getLang(), fontTick,
-    state.fx.frame, state.fx.caption, state.fx.date, state.fx.tstyle, state.fx.leak, state.fx.seed].join('|');
+    state.fx.frame, state.fx.caption, state.fx.date, state.fx.tstyle, state.fx.leak, state.fx.seed, state.fx.round, state.fx.tone, state.fx.tx, state.fx.ty].join('|');
   if (fxk === fxKey) return;
   fxKey = fxk;
-  const spec = frameSpec(state.fx.frame, iw, ih);
+  const spec = frameSpec(state.fx, iw, ih);
   const Wt = iw + spec.l + spec.r;
   const Ht = ih + spec.t + spec.b;
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
@@ -189,7 +194,7 @@ function paintFx(): void {
   fctx.setTransform(1, 0, 0, 1, 0, 0);
   fctx.clearRect(0, 0, fw, fh);
   fctx.scale(fw / Wt, fh / Ht);
-  drawFrame(fctx, spec, iw, ih, captionLines(), state.fx.tstyle);
+  drawFrame(fctx, spec, iw, ih, captionLines(), state.fx.tstyle, textAt());
   const bw = renderer.canvas.width;
   const bh = renderer.canvas.height;
   if (blendView.width !== bw || blendView.height !== bh) { blendView.width = bw; blendView.height = bh; }
@@ -208,7 +213,7 @@ function stampMode(id: string | null = state.activePreset): number {
   return pr?.stamp || 0;
 }
 // ---------- Hoàn tác / làm lại ----------
-const FX_DEFAULT = { frame: 'none' as FrameKind, caption: '', date: '', tstyle: 'bottom' as TextStyle, leak: 0, seed: 0 };
+const FX_DEFAULT = { frame: 'none' as FrameKind, caption: '', date: '', tstyle: 'bottom' as TextStyle, leak: 0, seed: 0, round: false, tone: 0, tx: null as number | null, ty: null as number | null };
 const snapOf = (): string => JSON.stringify({ p: state.params, id: state.activePreset, k: state.intensity, fx: state.fx });
 let undoStack: string[] = [];
 let redoStack: string[] = [];
@@ -281,7 +286,7 @@ function layout(): void {
   const bw = stage.clientWidth - pad * 2;
   const bh = stage.clientHeight - pad * 2;
   if (bw <= 0 || bh <= 0) return;
-  const spec = frameSpec(state.fx.frame, renderer.imgW, renderer.imgH);
+  const spec = frameSpec(state.fx, renderer.imgW, renderer.imgH);
   const Wt = renderer.imgW + spec.l + spec.r;
   const Ht = renderer.imgH + spec.t + spec.b;
   const ar = Wt / Ht;
@@ -908,6 +913,8 @@ function syncPickLock(): void {
 }
 function showTab(id: string): void {
   state.tab = id;
+  if (id !== 'frame') moveText = false;
+  syncTextDrag();
   if (id === 'tone' && !pickUnlocked) { pickUnlocked = true; syncPickLock(); }
   buildTabs();
   bodyEl.textContent = '';
@@ -987,6 +994,37 @@ function tabHsl(): void {
   bodyEl.append(make(t('hue'), 0), make(t('sat'), 8), make(t('lum'), 16));
 }
 
+// Lớp bắt cử chỉ để kéo chữ trên ảnh: chỉ bật khi đang ở tab Khung và bấm "Kéo chữ"
+let moveText = false;
+const textDrag = document.createElement('div');
+textDrag.id = 'textDrag';
+const textDot = document.createElement('i');
+textDrag.append(textDot);
+frame.append(textDrag);
+function syncTextDrag(): void {
+  const on = moveText && state.tab === 'frame' && state.loaded;
+  textDrag.hidden = !on;
+  if (!on) return;
+  const a = textAt();
+  textDot.style.left = `${(a ? a.x : 0.5) * 100}%`;
+  textDot.style.top = `${(a ? a.y : 0.9) * 100}%`;
+}
+{
+  let id = -1;
+  const place = (e: PointerEvent): void => {
+    const r = textDrag.getBoundingClientRect();
+    state.fx.tx = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    state.fx.ty = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+    syncTextDrag();
+    schedule();
+  };
+  textDrag.addEventListener('pointerdown', (e) => { id = e.pointerId; textDrag.setPointerCapture(id); place(e); });
+  textDrag.addEventListener('pointermove', (e) => { if (e.pointerId === id) place(e); });
+  const end = (e: PointerEvent): void => { if (e.pointerId === id) { id = -1; if (state.tab === 'frame') showTab('frame'); } };
+  textDrag.addEventListener('pointerup', end);
+  textDrag.addEventListener('pointercancel', end);
+}
+
 let frameCatsX = 0;
 let styleCatsX = 0;
 function tabFrame(): void {
@@ -996,15 +1034,42 @@ function tabFrame(): void {
     const b = h('button', 'chip' + (fx.frame === k ? ' active' : ''), t('frame.' + k));
     b.addEventListener('click', () => {
       fx.frame = k;
-      cats.querySelectorAll('.chip').forEach((x) => x.classList.toggle('active', x === b));
       layout();
       schedule();
+      showTab('frame'); // dựng lại để hiện chấm màu / nút bo góc đúng với khung vừa chọn
     });
     cats.append(b);
   }
   bodyEl.append(cats);
   cats.scrollLeft = frameCatsX;
   cats.addEventListener('scroll', () => { frameCatsX = cats.scrollLeft; }, { passive: true });
+  // Màu khung photobooth
+  if (fx.frame === 'booth') {
+    const sw = h('div', 'swatches');
+    BOOTH_TONES.forEach((tn, i) => {
+      const b = h('button', 'swatch' + (fx.tone === i ? ' active' : ''));
+      b.style.background = tn.bg;
+      b.setAttribute('aria-label', t('tone' + i));
+      b.addEventListener('click', () => {
+        fx.tone = i;
+        sw.querySelectorAll('.swatch').forEach((x) => x.classList.toggle('active', x === b));
+        schedule();
+      });
+      sw.append(b);
+    });
+    bodyEl.append(sw);
+  }
+  // Bo góc cho các khung vuông
+  if (['white', 'black', 'polaroid', 'instax'].includes(fx.frame)) {
+    const rb = h('button', 'chip' + (fx.round ? ' active' : ''), t('roundCorners'));
+    rb.addEventListener('click', () => {
+      fx.round = !fx.round;
+      rb.classList.toggle('active', fx.round);
+      layout();
+      schedule();
+    });
+    bodyEl.append(rb);
+  }
 
   const text = h('input', 'text-in');
   text.type = 'text';
@@ -1028,6 +1093,22 @@ function tabFrame(): void {
     styles.append(b);
   }
   bodyEl.append(styles);
+  // Kéo chữ tới đúng chỗ cần
+  const mv = h('div', 'move-row');
+  const mvBtn = h('button', 'chip' + (moveText ? ' active' : ''), t('moveText'));
+  mvBtn.addEventListener('click', () => {
+    moveText = !moveText;
+    mvBtn.classList.toggle('active', moveText);
+    syncTextDrag();
+    if (moveText) toast(t('moveTextHint'), 3000);
+  });
+  mv.append(mvBtn);
+  if (fx.tx != null) {
+    const rs = h('button', 'chip', t('moveReset'));
+    rs.addEventListener('click', () => { fx.tx = null; fx.ty = null; rs.remove(); syncTextDrag(); schedule(); });
+    mv.append(rs);
+  }
+  bodyEl.append(mv);
   styles.scrollLeft = styleCatsX;
   styles.addEventListener('scroll', () => { styleCatsX = styles.scrollLeft; }, { passive: true });
 
@@ -1436,7 +1517,7 @@ async function composeExport(ctx: ExportCtx): Promise<Blob> {
   const bmp = await createImageBitmap(blob);
   const iw = bmp.width;
   const ih = bmp.height;
-  const spec = frameSpec(fx.frame, iw, ih);
+  const spec = frameSpec(fx, iw, ih);
   const Wt = iw + spec.l + spec.r;
   const Ht = ih + spec.t + spec.b;
   const k = Math.min(1, Math.sqrt(MAX_PIXELS / (Wt * Ht)));
@@ -1467,7 +1548,7 @@ async function composeExport(ctx: ExportCtx): Promise<Blob> {
     drawStamp(ctx2, iw, ih, mode, ctx.stampDate);
     ctx2.restore();
   }
-  drawFrame(ctx2, spec, iw, ih, lines, fx.tstyle);
+  drawFrame(ctx2, spec, iw, ih, lines, fx.tstyle, textAt(fx));
   return new Promise((resolve, reject) => cv.toBlob((b) => (b ? resolve(b) : reject(new Error('compose'))), 'image/jpeg', 1));
 }
 
@@ -1586,7 +1667,7 @@ async function saveImage(): Promise<void> {
     else if (r === 'downloaded') toast(t('downloaded'));
     if (r !== 'cancel') {
       // sau khi bảng chia sẻ đóng, tránh dồn bộ nhớ
-      const sp = frameSpec(state.fx.frame, renderer.imgW, renderer.imgH);
+      const sp = frameSpec(state.fx, renderer.imgW, renderer.imgH);
       const ew = renderer.imgW + sp.l + sp.r;
       const eh = renderer.imgH + sp.t + sp.b;
       setTimeout(() => void addSaved(blob, ew, eh), 1500);

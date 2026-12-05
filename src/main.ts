@@ -241,6 +241,7 @@ function histApply(snap: string): void {
   state.activePreset = o.id ?? null;
   state.intensity = typeof o.k === 'number' ? o.k : 1;
   Object.assign(state.fx, FX_DEFAULT, o.fx);
+  state.fx.blur = 0;
   setRegions(cleanRegions(o.rg));
   histCur = snap;
   layout();
@@ -665,11 +666,12 @@ async function resumeDraft(): Promise<void> {
         state.activePreset = typeof m.activePreset === 'string' ? m.activePreset : null;
         state.intensity = num(m.intensity, 1, 0, 1);
         Object.assign(state.fx, FX_DEFAULT, m.fx as object);
+        state.fx.blur = 0;
         state.shot = m.shot === true;
         setRegions(cleanRegions(m.regions));
         const sd = new Date(m.stampDate);
         if (!isNaN(sd.getTime())) state.stampDate = sd;
-        if (typeof m.tab === 'string') state.tab = m.tab;
+        if (typeof m.tab === 'string' && TABS.includes(m.tab)) state.tab = m.tab;
         draftThumb = m.thumb;
         draftOwned = true;
         draftImgDone = true;
@@ -895,7 +897,7 @@ async function copyText(text: string): Promise<void> {
 }
 
 // ---------- Các tab ----------
-const TABS = ['presets', 'adjust', 'hsl', 'tone', 'local', 'frame'];
+const TABS = ['presets', 'adjust', 'hsl', 'tone', 'frame'];
 
 // Biểu tượng thanh tab (nét 1.7px, cùng bộ với thanh công cụ)
 const TAB_ICONS: Record<string, string> = {
@@ -924,7 +926,7 @@ function showTab(id: string): void {
   bodyEl.scrollTop = 0;
   if (!state.loaded) return;
   const builders: Record<string, () => void> = {
-    presets: tabPresets, adjust: tabAdjust, hsl: tabHsl, tone: tabTone, local: tabLocal, frame: tabFrame,
+    presets: tabPresets, adjust: tabAdjust, hsl: tabHsl, tone: tabTone, frame: tabFrame,
   };
   builders[id]();
   updateOverlay();
@@ -1441,59 +1443,8 @@ const paintActive = (): boolean => state.loaded && state.tab === 'local' && stat
 function updateModes(): void {
   view.classList.toggle('painting', paintActive());
   if (!paintActive()) brushRing.hidden = true;
-  syncFocusTouch();
 }
 
-
-// ---------- Làm mờ hậu cảnh ----------
-const focusRing = $('focusRing');
-let ringTimer = 0;
-function syncFocusTouch(): void {
-  view.classList.toggle('focusing', focusActive());
-}
-function focusActive(): boolean {
-  return state.loaded && state.tab === 'local' && state.fx.blur > 0 && !paintActive() && !state.pickMode && !state.compare;
-}
-function showFocusRing(): void {
-  const fx = state.fx;
-  const sr = stage.getBoundingClientRect();
-  const vr = view.getBoundingClientRect();
-  const d = fx.br * 2 * vr.height;
-  focusRing.style.width = focusRing.style.height = `${d}px`;
-  focusRing.style.left = `${vr.left - sr.left + fx.bx * vr.width}px`;
-  focusRing.style.top = `${vr.top - sr.top + fx.by * vr.height}px`;
-  focusRing.hidden = false;
-  clearTimeout(ringTimer);
-  ringTimer = window.setTimeout(() => { focusRing.hidden = true; }, 1400);
-}
-function moveFocus(e: PointerEvent): void {
-  const vr = view.getBoundingClientRect();
-  state.fx.bx = Math.min(1, Math.max(0, (e.clientX - vr.left) / vr.width));
-  state.fx.by = Math.min(1, Math.max(0, (e.clientY - vr.top) / vr.height));
-  showFocusRing();
-  schedule();
-}
-let focusDrag = false;
-view.addEventListener('pointerdown', (e) => {
-  if (!focusActive() || e.button > 0) return;
-  focusDrag = true;
-  moveFocus(e);
-});
-view.addEventListener('pointermove', (e) => { if (focusDrag) moveFocus(e); });
-window.addEventListener('pointerup', () => { focusDrag = false; });
-window.addEventListener('pointercancel', () => { focusDrag = false; });
-function focusSection(): void {
-  const fx = state.fx;
-  bodyEl.append(h('div', 'subtitle', t('blurTitle')), h('p', 'hint', t('blurHint')));
-  bodyEl.append(
-    slider({ label: t('blurAmt'), min: 0, max: 1, def: 0, get: () => fx.blur, set: (v) => { fx.blur = v; }, onInput: () => { syncFocusTouch(); if (fx.blur > 0) showFocusRing(); } }),
-    slider({ label: t('blurSize'), min: 0.08, max: 0.6, def: 0.28, get: () => fx.br, set: (v) => { fx.br = v; }, onInput: () => { if (fx.blur > 0) showFocusRing(); } }),
-  );
-}
-
-function tabLocal(): void {
-  focusSection();
-}
 
 // Tô lên ảnh bằng cọ
 let stroke: Stroke | null = null;
@@ -1930,7 +1881,6 @@ function setCompare(on: boolean): void {
   btnCompare.classList.toggle('on', on);
   splitEl.hidden = !on;
   splitEl.style.setProperty('--x', String(state.split));
-  syncFocusTouch();
   schedule();
 }
 btnCompare.addEventListener('click', () => setCompare(!state.compare));
@@ -1953,7 +1903,7 @@ grip.addEventListener('pointercancel', () => { dragging = false; });
 // (bên trái màu gốc, bên phải màu đã chỉnh). Bấm nút So sánh lần nữa để tắt.
 let swipe: { x: number; on: boolean } | null = null;
 view.addEventListener('pointerdown', (e) => {
-  if (state.pickMode || !state.loaded || e.button > 0 || paintActive() || focusActive()) return;
+  if (state.pickMode || !state.loaded || e.button > 0 || paintActive()) return;
   swipe = { x: e.clientX, on: state.compare };
   if (state.compare) moveTo(e.clientX);
 });
@@ -1976,7 +1926,6 @@ btnPick.addEventListener('click', () => {
   state.pickMode = !state.pickMode;
   btnPick.classList.toggle('on', state.pickMode);
   view.classList.toggle('picking', state.pickMode);
-  syncFocusTouch();
   if (state.pickMode) toast(t('pickOn'), 3500);
   else hideLoupe();
 });
@@ -2060,7 +2009,7 @@ function setHold(on: boolean): void {
   schedule();
 }
 view.addEventListener('pointerdown', (e) => {
-  if (state.pickMode || state.compare || !state.loaded || e.button > 0 || paintActive() || focusActive()) return;
+  if (state.pickMode || state.compare || !state.loaded || e.button > 0 || paintActive()) return;
   clearTimeout(holdTimer);
   holdTimer = window.setTimeout(() => setHold(true), 160);
 });

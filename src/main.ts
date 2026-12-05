@@ -20,7 +20,7 @@ import { askConfirm, askText } from './dialog';
 import { addRecent, clearRecent, listRecent } from './history';
 import { openViewer } from './viewer';
 import { colorName } from './colorname';
-import { MAX_REGIONS, adjArray, buildRegion, cleanRegions, drawOverlay, newPack, packAll, paintStroke, strip as stripRegion, writeChannel, type Pack, type Region, type RegionData, type RegionKind, type Stroke } from './local';
+import { adjArray, buildRegion, cleanRegions, drawOverlay, newPack, packAll, paintStroke, strip as stripRegion, writeChannel, type Pack, type Region, type RegionData, type Stroke } from './local';
 import { analyse, suggest, type Stats, type Tag } from './suggest';
 import { openCrop, renderCrop, isIdentity, type CropState } from './crop';
 import { clearDraft, loadDraft, loadDraftMeta, saveDraftImage, saveDraftMeta, type DraftMeta } from './draft';
@@ -1444,46 +1444,6 @@ function updateModes(): void {
   syncFocusTouch();
 }
 
-const DEFAULT_ADJ: Record<RegionKind, [number, number, number, number, number]> = {
-  sky: [-0.12, 0.12, 0.35, 0, 0],
-  skin: [0.12, 0, 0, 0.05, -0.35],
-  brush: [0.25, 0, 0, 0, 0],
-};
-function addRegion(kind: RegionKind): void {
-  if (!curSrc) return;
-  if (state.regions.length >= MAX_REGIONS) {
-    toast(t('rgFull'));
-    return;
-  }
-  const same = state.regions.filter((r) => r.kind === kind).length;
-  const name = t('rg.' + kind) + (same ? ` ${same + 1}` : '');
-  const reg = buildRegion({ name, kind, invert: false, strokes: [], adj: [...DEFAULT_ADJ[kind]], }, curSrc);
-  state.regions.push(reg);
-  state.region = state.regions.length - 1;
-  state.brush = kind === 'brush' ? 'add' : 'off';
-  if (kind !== 'brush') {
-    const a = reg.cv.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, reg.cv.width, reg.cv.height).data;
-    let n = 0;
-    for (let i = 3; i < a.length; i += 4) if (a[i] > 80) n++;
-    if (n < a.length / 4 / 250) toast(t('rgNone'), 3500);
-  }
-  syncMasks();
-  showTab('local');
-}
-function deleteRegion(): void {
-  state.regions.splice(state.region, 1);
-  state.region = Math.max(0, Math.min(state.region, state.regions.length - 1));
-  if (!state.regions.length) state.brush = 'off';
-  syncMasks();
-  showTab('local');
-}
-function invertRegion(): void {
-  const r = state.regions[state.region];
-  if (!r || !curSrc) return;
-  state.regions[state.region] = buildRegion({ ...stripRegion(r), invert: !r.invert }, curSrc);
-  syncMasks();
-  showTab('local'); // dựng lại thanh trượt cho đúng vùng mới
-}
 
 // ---------- Làm mờ hậu cảnh ----------
 const focusRing = $('focusRing');
@@ -1532,71 +1492,7 @@ function focusSection(): void {
 }
 
 function tabLocal(): void {
-  tabLocalAreas();
   focusSection();
-}
-
-function tabLocalAreas(): void {
-  bodyEl.append(h('p', 'hint', t('rgHint')));
-  if (state.regions.length) {
-    const chips = h('div', 'cats');
-    state.regions.forEach((r, i) => {
-      const b = h('button', 'chip' + (i === state.region ? ' active' : ''), r.name);
-      b.addEventListener('click', () => { state.region = i; showTab('local'); });
-      chips.append(b);
-    });
-    bodyEl.append(chips);
-  }
-  if (state.regions.length < MAX_REGIONS) {
-    bodyEl.append(h('div', 'subtitle', t('rgAdd')));
-    const add = h('div', 'actions');
-    for (const k of ['sky', 'skin', 'brush'] as RegionKind[]) {
-      const b = h('button', 'btn small', t('rg.' + k));
-      b.addEventListener('click', () => addRegion(k));
-      add.append(b);
-    }
-    bodyEl.append(add);
-  }
-  const reg = state.regions[state.region];
-  if (!reg) return;
-
-  bodyEl.append(h('div', 'subtitle', reg.name));
-  const labels = ['rgExp', 'rgCon', 'rgSat', 'rgTemp', 'rgDetail'];
-  labels.forEach((lab, k) => {
-    bodyEl.append(slider({ label: t(lab), min: -1, max: 1, def: 0, get: () => reg.adj[k], set: (v) => { reg.adj[k] = v; } }));
-  });
-
-  bodyEl.append(h('div', 'subtitle', t('rgPaint')));
-  const modes = h('div', 'cats');
-  for (const [m, key] of [['add', 'rgAddPaint'], ['erase', 'rgErase']] as const) {
-    const b = h('button', 'chip' + (state.brush === m ? ' active' : ''), t(key));
-    b.addEventListener('click', () => {
-      state.brush = state.brush === m ? 'off' : m;
-      modes.querySelectorAll('.chip').forEach((x) => x.classList.remove('active'));
-      if (state.brush === m) b.classList.add('active');
-      updateModes();
-    });
-    modes.append(b);
-  }
-  const show = h('button', 'chip' + (state.showMask ? ' active' : ''), t('rgShow'));
-  show.addEventListener('click', () => {
-    state.showMask = !state.showMask;
-    show.classList.toggle('active', state.showMask);
-    updateOverlay();
-  });
-  modes.append(show);
-  bodyEl.append(modes);
-  bodyEl.append(
-    slider({ label: t('rgSize'), min: 0.02, max: 0.25, def: 0.08, get: () => state.brushR, set: (v) => { state.brushR = v; } }),
-    slider({ label: t('rgSoft'), min: 0, max: 1, def: 0.6, get: () => state.brushSoft, set: (v) => { state.brushSoft = v; } }),
-  );
-  const acts = h('div', 'actions');
-  const inv = h('button', 'btn small', t('rgInvert'));
-  inv.addEventListener('click', invertRegion);
-  const del = h('button', 'btn small', t('rgDelete'));
-  del.addEventListener('click', deleteRegion);
-  acts.append(inv, del);
-  bodyEl.append(acts);
 }
 
 // Tô lên ảnh bằng cọ

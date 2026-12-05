@@ -20,7 +20,7 @@ const dict: Record<string, [string, string]> = {
   favOn: ['Thêm vào yêu thích', 'Add to favourites'],
   favOff: ['Bỏ khỏi yêu thích', 'Remove from favourites'],
   rgDetail: ['Mịn / Nét', 'Smooth / Sharp'],
-  'tab.local': ['Vùng', 'Areas'],
+  'tab.local': ['Làm mờ', 'Blur'],
   sugTitle: ['Gợi ý cho tấm ảnh này', 'Suggested for this photo'],
   'sug.dark': ['Ảnh hơi tối, bộ này làm sáng lên', 'A bit dark, this brightens it'],
   'sug.bright': ['Ảnh sáng, bộ này giữ không bị cháy', 'Bright shot, this keeps highlights safe'],

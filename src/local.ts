@@ -176,30 +176,9 @@ export const strip = (r: Region): RegionData => ({
   strokes: r.strokes.map((s) => ({ ...s, pts: s.pts.map((v) => Math.round(v * 10000) / 10000) })),
 });
 
-export function cleanRegions(raw: unknown): RegionData[] {
-  if (!Array.isArray(raw)) return [];
-  const n = (v: unknown, lo: number, hi: number, d: number): number => (typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
-  const out: RegionData[] = [];
-  for (const o of raw.slice(0, MAX_REGIONS)) {
-    if (!o || typeof o !== 'object') continue;
-    const r = o as Record<string, unknown>;
-    const kind: RegionKind = r.kind === 'sky' || r.kind === 'skin' ? r.kind : 'brush';
-    const adj = Array.isArray(r.adj) ? r.adj : [];
-    const strokes: Stroke[] = [];
-    if (Array.isArray(r.strokes)) {
-      for (const s of r.strokes.slice(0, 400)) {
-        const so = s as Record<string, unknown>;
-        if (!so || !Array.isArray(so.pts) || so.pts.length < 2) continue;
-        strokes.push({ pts: so.pts.slice(0, 4000).map((v) => n(v, 0, 1, 0)), r: n(so.r, 0.005, 0.5, 0.08), soft: n(so.soft, 0, 1, 0.6), erase: so.erase === true });
-      }
-    }
-    out.push({
-      name: typeof r.name === 'string' ? r.name.slice(0, 30) : '',
-      kind, invert: r.invert === true, strokes,
-      adj: [n(adj[0], -1, 1, 0), n(adj[1], -1, 1, 0), n(adj[2], -1, 1, 0), n(adj[3], -1, 1, 0), n(adj[4], -1, 1, 0)],
-    });
-  }
-  return out;
+/** Tính năng Vùng đã bỏ: ảnh nháp cũ còn vùng thì bỏ qua, không áp lên ảnh nữa. */
+export function cleanRegions(_raw: unknown): RegionData[] {
+  return [];
 }
 
 // ---------- gói 4 vùng vào một ảnh mặt nạ ----------

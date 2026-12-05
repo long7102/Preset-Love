@@ -151,7 +151,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
 .imgbox { position: absolute; }
 #blendView { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; mix-blend-mode: screen; }
 #frameView { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-#view.picking { cursor: crosshair; }
+#view.picking { cursor: crosshair; touch-action: none; }
 
 .empty { padding: 28px 22px 22px; max-width: 420px; width: calc(100% - 32px); background: var(--card); color: var(--card-ink); border-radius: 22px; max-height: calc(100% - 16px); overflow-y: auto; }
 .empty h1 { margin: 0 0 20px; font-size: clamp(28px, 9vw, 38px); line-height: 0.98; font-weight: 800; font-stretch: 104%; letter-spacing: -0.04em; text-wrap: balance; }
@@ -728,3 +728,8 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 #bgjob .bg-x { flex: none; width: 28px; height: 28px; border-radius: 50%; color: #ebe5d3; font-size: 20px; line-height: 1; }
 @media (prefers-reduced-motion: reduce) { #bgjob .bg-spin { animation-duration: 2.4s; } }
 #bgText { min-width: 0; }
+
+#loupe { position: absolute; z-index: 6; pointer-events: none; display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px; border-radius: 999px; background: #14110b; color: #ebe5d3; font-size: 13px; font-weight: 700; letter-spacing: 0.03em; transform: translate(-50%, calc(-100% - 22px)); border: 1.5px solid rgba(255, 255, 255, 0.7); box-shadow: 0 0 0 1.5px rgba(20, 17, 11, 0.85), 0 4px 14px rgba(0, 0, 0, 0.4); } /* taste-skill-ignore: floating colour readout */
+#loupe.below { transform: translate(-50%, 22px); }
+#loupe[hidden] { display: none; }
+#loupe i { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1.5px #14110b; } /* viền kép trắng + đen: màu nào cũng nhìn rõ */

@@ -124,7 +124,7 @@ const dict: Record<string, [string, string]> = {
   after: ['Đã chỉnh', 'Edited'],
   pick: ['Lấy màu từ ảnh', 'Pick a color from the photo'],
   pickShort: ['Lấy màu', 'Pick color'],
-  pickOn: ['Chạm vào ảnh để lấy màu', 'Tap the photo to pick a color'],
+  pickOn: ['Rê trên ảnh để xem màu, nhấc tay ra là lấy màu đó', 'Move over the photo to preview colors, release to pick'],
   reset: ['Đặt lại', 'Reset'],
   resetDone: ['Đã đặt lại', 'Reset done'],
 

@@ -1441,18 +1441,65 @@ btnPick.addEventListener('click', () => {
   state.pickMode = !state.pickMode;
   btnPick.classList.toggle('on', state.pickMode);
   view.classList.toggle('picking', state.pickMode);
-  if (state.pickMode) toast(t('pickOn'));
+  if (state.pickMode) toast(t('pickOn'), 3500);
+  else hideLoupe();
 });
-view.addEventListener('click', (e) => {
-  if (!state.pickMode) return;
+// Con trỏ xem trước màu: rê trên ảnh để thấy màu ở điểm đó (điện thoại: chạm giữ và kéo), nhấc ra là lấy
+const loupe = $('loupe');
+const loupeSw = $('loupeSw');
+const loupeHx = $('loupeHx');
+const probe = document.createElement('canvas');
+probe.width = probe.height = 1;
+const probeCtx = probe.getContext('2d', { willReadFrequently: true })!;
+/** Màu của ảnh gốc (chưa lọc) tại điểm đang trỏ, lấy trung bình vùng nhỏ bằng một điểm ảnh màn hình để đỡ nhiễu. */
+function colorAt(clientX: number, clientY: number): string | null {
+  if (!curSrc) return null;
   const r = view.getBoundingClientRect();
-  const x = ((e.clientX - r.left) / r.width) * view.width;
-  const y = ((e.clientY - r.top) / r.height) * view.height;
-  state.picked = renderer.pickOriginal(x, y);
+  const fx = Math.min(1, Math.max(0, (clientX - r.left) / r.width));
+  const fy = Math.min(1, Math.max(0, (clientY - r.top) / r.height));
+  const size = Math.max(1, Math.round(curSrc.width / r.width));
+  const sx = Math.min(curSrc.width - size, Math.max(0, Math.round(fx * curSrc.width - size / 2)));
+  const sy = Math.min(curSrc.height - size, Math.max(0, Math.round(fy * curSrc.height - size / 2)));
+  probeCtx.clearRect(0, 0, 1, 1);
+  probeCtx.drawImage(curSrc, sx, sy, size, size, 0, 0, 1, 1);
+  const [R, G, B] = probeCtx.getImageData(0, 0, 1, 1).data;
+  return '#' + [R, G, B].map((v) => v.toString(16).padStart(2, '0')).join('');
+}
+function showLoupe(e: PointerEvent): void {
+  if (!state.pickMode) return;
+  const hex = colorAt(e.clientX, e.clientY);
+  if (!hex) return;
+  $('toast').classList.remove('show'); // gợi ý ban đầu không che con trỏ
+  const sr = stage.getBoundingClientRect();
+  const x = Math.min(sr.width - 70, Math.max(70, e.clientX - sr.left));
+  const y = e.clientY - sr.top;
+  // đặt phía trên điểm trỏ (ngón tay không che); sát mép trên thì đặt phía dưới
+  const below = y < 64;
+  loupe.style.left = `${x}px`;
+  loupe.style.top = `${y}px`;
+  loupe.classList.toggle('below', below);
+  loupeSw.style.background = hex;
+  loupeHx.textContent = hex.toUpperCase();
+  loupe.hidden = false;
+}
+const hideLoupe = (): void => { loupe.hidden = true; };
+view.addEventListener('pointerdown', (e) => {
+  if (state.pickMode && e.pointerType !== 'mouse') view.setPointerCapture(e.pointerId);
+  showLoupe(e);
+});
+view.addEventListener('pointermove', showLoupe);
+view.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hideLoupe(); });
+view.addEventListener('pointercancel', hideLoupe);
+view.addEventListener('pointerup', (e) => {
+  if (!state.pickMode) return;
+  const hex = colorAt(e.clientX, e.clientY);
+  hideLoupe();
+  if (!hex) return;
+  state.picked = hex;
   state.pickMode = false;
   btnPick.classList.remove('on');
   view.classList.remove('picking');
-  toast(state.picked.toUpperCase());
+  toast(hex.toUpperCase());
   showTab('tone');
 });
 

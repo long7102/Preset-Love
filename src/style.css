@@ -719,3 +719,12 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 #tourAsk .ask-row { display: flex; gap: 10px; }
 #tourAsk .btn { flex: 1; padding: 13px 10px; background: #14110b; color: #ebe5d3; }
 #tourAsk .btn.primary { background: var(--amber); color: var(--amber-ink); }
+
+#bgjob { position: fixed; width: max-content; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 55; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); padding: 10px 10px 10px 14px; border-radius: 999px; background: #14110b; color: #ebe5d3; font-size: 14px; font-weight: 600; line-height: 1.25; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35); } /* taste-skill-ignore: floating status pill */
+#bgjob[hidden] { display: none; }
+#bgjob .bg-spin { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid rgba(235, 229, 211, 0.25); border-top-color: var(--amber); animation: busyspin 0.8s linear infinite; }
+#bgjob .bg-spin[hidden] { display: none; }
+#bgjob .bg-save { flex: none; padding: 8px 14px; border-radius: 999px; background: var(--amber); color: var(--amber-ink); font-weight: 700; font-size: 14px; }
+#bgjob .bg-x { flex: none; width: 28px; height: 28px; border-radius: 50%; color: #ebe5d3; font-size: 20px; line-height: 1; }
+@media (prefers-reduced-motion: reduce) { #bgjob .bg-spin { animation-duration: 2.4s; } }
+#bgText { min-width: 0; }

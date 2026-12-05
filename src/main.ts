@@ -143,12 +143,13 @@ const blendView = $<HTMLCanvasElement>('blendView');
 const frameView = $<HTMLCanvasElement>('frameView');
 const imgbox = $('imgbox');
 
-function captionLines(): string[] {
-  return [state.fx.caption.trim(), formatDate(state.fx.date)].filter(Boolean);
+type FxState = typeof state.fx;
+function captionLines(fx: FxState = state.fx): string[] {
+  return [fx.caption.trim(), formatDate(fx.date)].filter(Boolean);
 }
 
-function blendOpts() {
-  return { leak: state.fx.leak, seed: state.fx.seed };
+function blendOpts(fx: FxState = state.fx) {
+  return { leak: fx.leak, seed: fx.seed };
 }
 
 function paintFx(): void {
@@ -179,8 +180,8 @@ function render(): void {
   paintFx();
 }
 /** Kiểu dấu ngày giờ đang áp dụng: theo bộ lọc (VHS) hoặc ảnh chụp từ camera, còn lại không có. */
-function stampMode(): number {
-  const pr = state.activePreset ? PRESETS.find((x) => x.id === state.activePreset) : undefined;
+function stampMode(id: string | null = state.activePreset): number {
+  const pr = id ? PRESETS.find((x) => x.id === id) : undefined;
   return pr?.stamp || 0;
 }
 // ---------- Hoàn tác / làm lại ----------
@@ -1069,11 +1070,24 @@ async function shareOrDownload(blob: Blob, name: string, type: string): Promise<
   return 'downloaded';
 }
 
-async function exportBlob(): Promise<Blob> {
-  const blob = await renderer.exportJpeg(state.params, state.hasLut ? state.lutAmt : 0);
-  const mode = stampMode();
-  const fx = state.fx;
-  const lines = captionLines();
+/** Mọi thứ cần để xuất một ảnh, tách khỏi trạng thái editor để xuất nền không đụng vào ảnh đang chỉnh. */
+interface ExportCtx {
+  r: Renderer;
+  p: Params;
+  lutAmt: number;
+  stamp: number;
+  fx: FxState;
+  stampDate: Date;
+}
+
+const exportBlob = (): Promise<Blob> =>
+  composeExport({ r: renderer, p: state.params, lutAmt: state.hasLut ? state.lutAmt : 0, stamp: stampMode(), fx: state.fx, stampDate: state.stampDate });
+
+async function composeExport(ctx: ExportCtx): Promise<Blob> {
+  const blob = await ctx.r.exportJpeg(ctx.p, ctx.lutAmt);
+  const mode = ctx.stamp;
+  const fx = ctx.fx;
+  const lines = captionLines(fx);
   const hasBlend = fx.leak > 0;
   if (!mode && fx.frame === 'none' && !lines.length && !hasBlend) return blob;
   await Promise.all([stampReady(), fxFontsReady()]);
@@ -1087,74 +1101,121 @@ async function exportBlob(): Promise<Blob> {
   const cv = document.createElement('canvas');
   cv.width = Math.round(Wt * k);
   cv.height = Math.round(Ht * k);
-  const ctx = cv.getContext('2d')!;
-  ctx.scale(k, k);
-  ctx.drawImage(bmp, spec.l, spec.t);
+  const ctx2 = cv.getContext('2d')!;
+  ctx2.scale(k, k);
+  ctx2.drawImage(bmp, spec.l, spec.t);
   bmp.close();
   if (hasBlend) {
     const tmp = document.createElement('canvas');
     tmp.width = iw;
     tmp.height = ih;
-    drawBlend(tmp.getContext('2d')!, iw, ih, blendOpts());
-    ctx.globalCompositeOperation = 'screen';
-    ctx.drawImage(tmp, spec.l, spec.t);
-    ctx.globalCompositeOperation = 'source-over';
+    drawBlend(tmp.getContext('2d')!, iw, ih, blendOpts(fx));
+    ctx2.globalCompositeOperation = 'screen';
+    ctx2.drawImage(tmp, spec.l, spec.t);
+    ctx2.globalCompositeOperation = 'source-over';
   }
   if (mode) {
-    ctx.save();
-    ctx.translate(spec.l, spec.t);
-    drawStamp(ctx, iw, ih, mode, state.stampDate);
-    ctx.restore();
+    ctx2.save();
+    ctx2.translate(spec.l, spec.t);
+    drawStamp(ctx2, iw, ih, mode, ctx.stampDate);
+    ctx2.restore();
   }
-  drawFrame(ctx, spec, iw, ih, lines, fx.tstyle);
+  drawFrame(ctx2, spec, iw, ih, lines, fx.tstyle);
   return new Promise((resolve, reject) => cv.toBlob((b) => (b ? resolve(b) : reject(new Error('compose'))), 'image/jpeg', 1));
+}
+
+// ---------- Xuất nền: vẫn chỉnh ảnh khác, hoặc về màn hình chính, trong lúc ảnh đang được xuất ----------
+const bgBox = $('bgjob');
+const bgText = $('bgText');
+const bgSave = $<HTMLButtonElement>('bgSave');
+const bgSpin = $('bgSpin');
+let bgRenderer: Renderer | null = null;
+let bgFiles: File[] = [];
+let bgCancel = false;
+let bgRunning = false;
+
+function bgShow(text: string, opts: { ready?: boolean; spin?: boolean } = {}): void {
+  bgBox.hidden = false;
+  bgText.textContent = text;
+  bgSave.hidden = !opts.ready;
+  bgSpin.hidden = !opts.spin;
+}
+function bgHide(): void {
+  bgBox.hidden = true;
+  bgFiles = [];
 }
 
 async function saveAll(): Promise<void> {
   if (!state.loaded || batch.length < 2) return;
-  btnSave.disabled = true;
+  if (bgRunning || bgFiles.length) {
+    toast(t('bgBusy'), 3000);
+    return;
+  }
+  // Chụp lại toàn bộ thứ cần xuất ngay lúc bấm, để em chỉnh tiếp thoải mái mà ảnh xuất vẫn đúng như lúc bấm
   const cur = lookNow();
   batchLook[batchIdx] = cur;
+  const jobs = batch.map((src, i) => ({ src, look: batchLook[i] ?? cur }));
+  const fx = { ...state.fx };
+  const stampDate = state.stampDate;
+  bgRunning = true;
+  bgCancel = false;
+  const files: File[] = [];
+  const stamp = Date.now();
   try {
-    const files: File[] = [];
-    for (const [i, c] of batch.entries()) {
-      const lk = batchLook[i] ?? cur;
-      state.params = cloneParams(lk.p);
-      state.shot = lk.shot;
-      renderer.setImage(c);
-      files.push(new File([await withBusy(`${t('busySave')} ${i + 1}/${batch.length}`, exportBlob)], `preset-love-${Date.now()}-${i + 1}.jpg`, { type: 'image/jpeg' }));
+    bgRenderer ??= new Renderer(document.createElement('canvas'));
+    for (const [i, job] of jobs.entries()) {
+      if (bgCancel) return;
+      bgShow(t('bgRun').replace('{i}', String(i + 1)).replace('{n}', String(jobs.length)), { spin: true });
+      // nhường luồng chính để editor không bị khựng
+      await new Promise((r) => setTimeout(r, 40));
+      bgRenderer.setImage(job.src);
+      const blob = await composeExport({ r: bgRenderer, p: job.look.p, lutAmt: 0, stamp: stampMode(job.look.id), fx, stampDate });
+      files.push(new File([blob], `preset-love-${stamp}-${i + 1}.jpg`, { type: 'image/jpeg' }));
     }
-    try {
-      if (navigator.canShare?.({ files })) {
-        await navigator.share({ files });
-        toast(t('saved'));
-        return;
-      }
-    } catch (e) {
-      if ((e as DOMException).name === 'AbortError') return;
-    }
-    for (const file of files) {
-      const a = h('a');
-      a.href = URL.createObjectURL(file);
-      a.download = file.name;
-      document.body.append(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-      await new Promise((r) => setTimeout(r, 250));
-    }
-    toast(t('downloaded'));
+    bgFiles = files;
+    bgShow(t('bgDone').replace('{n}', String(files.length)), { ready: true });
   } catch {
-    toast(t('saveFail'));
+    bgShow(t('bgFail'));
   } finally {
-    // Dù xuất xong hay lỗi giữa chừng, trả editor về đúng ảnh và bộ lọc đang xem
-    state.params = cloneParams(cur.p);
-    state.shot = cur.shot;
-    renderer.setImage(batch[batchIdx] ?? batch[0]);
-    btnSave.disabled = false;
-    layout();
+    bgRunning = false;
+    // trả bộ nhớ ảnh lớn của renderer nền
+    const tiny = document.createElement('canvas');
+    tiny.width = tiny.height = 1;
+    bgRenderer?.setImage(tiny);
   }
 }
+
+bgSave.addEventListener('click', async () => {
+  const files = bgFiles;
+  if (!files.length) return;
+  // Phải làm trong lúc bấm nút thì iPhone mới cho mở bảng lưu ảnh
+  try {
+    if (navigator.canShare?.({ files })) {
+      await navigator.share({ files });
+      toast(t('saved'));
+      bgHide();
+      return;
+    }
+  } catch (e) {
+    if ((e as DOMException).name === 'AbortError') return;
+  }
+  for (const file of files) {
+    const a = h('a');
+    a.href = URL.createObjectURL(file);
+    a.download = file.name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  toast(t('downloaded'));
+  bgHide();
+});
+$('bgClose').addEventListener('click', () => {
+  if (bgRunning) bgCancel = true;
+  bgHide();
+});
 
 async function previewSocial(): Promise<void> {
   if (!state.loaded) return;
@@ -1248,6 +1309,22 @@ $('btnOpen').addEventListener('click', () => pickFiles('open'));
 $('btnMulti').addEventListener('click', () => pickFiles(state.loaded ? 'add' : 'open'));
 $('btnMultiHome').addEventListener('click', () => pickFiles('open'));
 $('btnChoose').addEventListener('click', () => pickFiles('open'));
+$('btnHome').addEventListener('click', () => {
+  closeMenus();
+  if (!state.loaded) return;
+  if (undoStack.length && !confirm(t('homeConfirm'))) return;
+  state.loaded = false;
+  batch.length = 0;
+  batchLook.length = 0;
+  batchEl.hidden = true;
+  emptyEl.hidden = false;
+  frame.hidden = true;
+  bar.hidden = true;
+  panel.hidden = true;
+  $('app').classList.remove('loaded');
+  btnSave.disabled = true;
+  layout();
+});
 const nativeIn = $<HTMLInputElement>('nativeFile');
 $('camNative').addEventListener('click', () => {
   camera.close();

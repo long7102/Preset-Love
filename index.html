@@ -24,6 +24,7 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
             </button>
             <div id="addMenu" class="menu" hidden>
+              <button id="btnHome" data-i18n="home">Màn hình chính</button>
               <button id="btnOpen" data-i18n="chooseBtn">Chọn ảnh</button>
               <button id="btnMulti" data-i18n="multi">Chỉnh nhiều ảnh</button>
               <button id="btnCamera" data-i18n="camera">Chụp ảnh</button>
@@ -198,6 +199,7 @@
       <input type="file" id="nativeFile" accept="image/*" capture="environment" hidden />
       <input type="file" id="refImg" accept="image/*" hidden />
       <div id="toast" role="status"></div>
+      <div id="bgjob" role="status" aria-live="polite" hidden><span class="bg-spin" id="bgSpin"></span><span id="bgText"></span><button type="button" id="bgSave" class="bg-save" hidden data-i18n="bgSave">Lưu vào máy</button><button type="button" id="bgClose" class="bg-x" data-i18n-title="camClose" title="Đóng" aria-label="Đóng">×</button></div>
       <div id="busy" role="status" aria-live="polite"><span class="spin"></span><span id="busyText"></span></div>
     </div>
     <script type="module" src="/src/main.ts"></script>

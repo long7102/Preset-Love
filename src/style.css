@@ -894,3 +894,5 @@ html, body { max-width: 100%; overflow-x: hidden; overscroll-behavior-x: none; }
 .tabbody::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
 #btnCrop, #btnReset { min-width: 40px; justify-content: center; }
 #btnLang { min-width: 36px; text-align: center; }
+
+.tool.locked { opacity: 0.4; }

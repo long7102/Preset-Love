@@ -901,8 +901,14 @@ function buildTabs(): void {
   }
 }
 
+let pickUnlocked = false; // Lấy màu chỉ mở khi em đã vào tab Phối màu (nơi dùng màu lấy được)
+function syncPickLock(): void {
+  btnPick.classList.toggle('locked', !pickUnlocked);
+  btnPick.setAttribute('aria-disabled', String(!pickUnlocked));
+}
 function showTab(id: string): void {
   state.tab = id;
+  if (id === 'tone' && !pickUnlocked) { pickUnlocked = true; syncPickLock(); }
   buildTabs();
   bodyEl.textContent = '';
   bodyEl.scrollTop = 0;
@@ -1880,7 +1886,11 @@ function togglePick(on: boolean): void {
     hideLoupe();
   }
 }
-btnPick.addEventListener('click', () => togglePick(!state.pickMode));
+btnPick.addEventListener('click', () => {
+  if (!pickUnlocked) { toast(t('pickLocked'), 3500); return; }
+  togglePick(!state.pickMode);
+});
+syncPickLock();
 // Con trỏ xem trước màu: rê trên ảnh để thấy màu ở điểm đó (điện thoại: chạm giữ và kéo), nhấc ra là lấy
 const loupe = $('loupe');
 const loupeSw = $('loupeSw');

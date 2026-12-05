@@ -51,7 +51,13 @@ function steps(t: (k: string) => string): Step[] {
     S('#tabbody', 'hsl', { tab: 'hsl' }),
     S('#tabbody', 'tone', { tab: 'tone', demo: 'vignette' }),
     S('#tabbody', 'frame', { tab: 'frame' }),
-    S('#bar', 'tools'),
+    S('#btnUndo', 'undo'),
+    S('#btnRedo', 'redo'),
+    S('#btnCompare', 'compare'),
+    S('#btnPick', 'pick'),
+    S('#btnView', 'view'),
+    S('#btnCrop', 'crop'),
+    S('#btnReset', 'reset'),
     S('#btnSave', 'save', { tab: 'presets' }),
   ];
 }

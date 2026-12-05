@@ -19,7 +19,7 @@ import { markTourSeen, startTour, tourSeen } from './tour';
 import { askConfirm, askText } from './dialog';
 import { addRecent, clearRecent, listRecent } from './history';
 import { openViewer } from './viewer';
-import { addSaved, deleteSaved, listSaved } from './gallery';
+import { addSaved, deleteSaved, getSavedBlob, listSaved } from './gallery';
 import { colorName } from './colorname';
 import { analyse, suggest, type Stats } from './suggest';
 import { openCrop, renderCrop, isIdentity, type CropState } from './crop';
@@ -143,9 +143,15 @@ try {
 
 let raf = 0;
 const stampView = $<HTMLCanvasElement>('stampView');
+let fontTick = 0;
+document.fonts?.addEventListener('loadingdone', () => { fontTick++; schedule(); });
+let stampKey = '';
 function paintStamp(): void {
   const w = renderer.canvas.width;
   const hh = renderer.canvas.height;
+  const key = [w, hh, stampMode(), state.stampDate.getTime(), fontTick].join('|');
+  if (key === stampKey) return;
+  stampKey = key;
   if (stampView.width !== w || stampView.height !== hh) { stampView.width = w; stampView.height = hh; }
   const ctx = stampView.getContext('2d')!;
   ctx.clearRect(0, 0, w, hh);
@@ -164,9 +170,14 @@ function blendOpts(fx: FxState = state.fx) {
   return { leak: fx.leak, seed: fx.seed };
 }
 
+let fxKey = '';
 function paintFx(): void {
   const iw = renderer.imgW;
   const ih = renderer.imgH;
+  const fxk = [iw, ih, frame.clientWidth, frame.clientHeight, renderer.canvas.width, renderer.canvas.height, window.devicePixelRatio, getLang(), fontTick,
+    state.fx.frame, state.fx.caption, state.fx.date, state.fx.tstyle, state.fx.leak, state.fx.seed].join('|');
+  if (fxk === fxKey) return;
+  fxKey = fxk;
   const spec = frameSpec(state.fx.frame, iw, ih);
   const Wt = iw + spec.l + spec.r;
   const Ht = ih + spec.t + spec.b;
@@ -1275,7 +1286,8 @@ function fillThumbs(): void {
     requestAnimationFrame(() => {
       ticking = false;
       const x = strip.scrollLeft + 40;
-      const first = [...strip.children].find((el) => el instanceof HTMLElement && left(el) + el.offsetWidth > x) as HTMLElement | undefined;
+      const sl = strip.getBoundingClientRect().left - strip.scrollLeft;
+      const first = [...strip.children].find((el) => el instanceof HTMLElement && el.getBoundingClientRect().left - sl + el.offsetWidth > x) as HTMLElement | undefined;
       const cat = first?.dataset.cat;
       if (cat && cat !== state.cat) light(cat);
     });
@@ -1560,7 +1572,7 @@ async function saveImage(): Promise<void> {
     const r = await shareOrDownload(blob, `preset-love-${Date.now()}.jpg`, 'image/jpeg');
     if (r === 'shared') toast(t('saved'));
     else if (r === 'downloaded') toast(t('downloaded'));
-    if (r !== 'cancel') void addSaved(blob);
+    if (r !== 'cancel') setTimeout(() => void addSaved(blob), 1500); // sau khi bảng chia sẻ đóng, tránh dồn bộ nhớ
   } catch {
     toast(t('saveFail'));
   } finally {
@@ -1609,9 +1621,10 @@ async function fillRecent(): Promise<void> {
       img.src = it.thumb;
       img.alt = '';
       b.append(img);
-      b.addEventListener('click', () => {
+      b.addEventListener('click', async () => {
         closeMenus();
-        openViewer(it.blob, t('cropCancel'));
+        const blob = await getSavedBlob(it.id);
+        if (blob) openViewer(blob, t('cropCancel'));
       });
       const x = h('button', 'recent-x', '×');
       x.setAttribute('aria-label', t('savedDel'));

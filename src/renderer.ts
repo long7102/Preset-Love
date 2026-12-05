@@ -27,6 +27,7 @@ uniform float uLutAmt, uLutN, uAspect;
 uniform vec4 uCrop;
 uniform vec3 uSCol, uHCol;
 uniform float uHsl[24];
+uniform bool uHslOn;
 uniform float uDom[24];
 
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
@@ -140,9 +141,11 @@ void main() {
   // Màu
   l = luma(c);
   float sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
-  c = mix(vec3(l), c, clamp(1.0 + uSat + uVib * (1.0 - sat) * domW(rgb2hsl(c).x), 0.0, 3.0));
+  float vib = 0.0;
+  if (uVib != 0.0) vib = uVib * (1.0 - sat) * domW(rgb2hsl(c).x);
+  c = mix(vec3(l), c, clamp(1.0 + uSat + vib, 0.0, 3.0));
   c = clamp(c, 0.0, 1.0);
-  c = applyHsl(c);
+  if (uHslOn) c = applyHsl(c);
   c = mix(c, vec3(luma(c)), uMono);
 
   // Tông màu theo vùng sáng/tối
@@ -173,7 +176,7 @@ void main() {
 const UNIFORMS = [
   'uTex', 'uLut', 'uBypass', 'uSplit', 'uExposure', 'uContrast', 'uHighlights', 'uShadows', 'uFade',
   'uTemp', 'uTint', 'uSat', 'uVib', 'uMono', 'uSAmt', 'uHAmt', 'uBal', 'uVig', 'uGrain',
-  'uLutAmt', 'uLutN', 'uAspect', 'uCrop', 'uSCol', 'uHCol', 'uHsl', 'uDom',
+  'uLutAmt', 'uLutN', 'uAspect', 'uCrop', 'uSCol', 'uHCol', 'uHsl', 'uHslOn', 'uDom',
 ];
 
 function hexToRgb(hex: string): [number, number, number] {
@@ -236,8 +239,12 @@ export class Renderer {
 
   /** Mỗi nấc sắc (24 nấc) có nhiều trong ảnh không: 1 = màu chủ đạo, 0 = hiếm. Độ tươi chỉ làm rực các màu chủ đạo. */
   private dom = new Float32Array(24).fill(1);
+  private domDirty = true;
+  private hslArr = new Float32Array(24);
+  private hslOn = false;
   private measureDominant(src: HTMLCanvasElement): void {
     this.dom.fill(1);
+    this.domDirty = true;
     const W = 64;
     const H = Math.max(1, Math.round((W * src.height) / src.width));
     const c = document.createElement('canvas');
@@ -377,8 +384,22 @@ export class Renderer {
     gl.uniform4f(L.uCrop, this.crop[0], this.crop[1], this.crop[2], this.crop[3]);
     gl.uniform3fv(L.uSCol, hexToRgb(p.shadowColor));
     gl.uniform3fv(L.uHCol, hexToRgb(p.highlightColor));
-    gl.uniform1fv(L.uHsl, new Float32Array(p.hsl));
-    gl.uniform1fv(L.uDom, this.dom);
+    let hslChanged = false;
+    let any = false;
+    for (let i = 0; i < 24; i++) {
+      const v = p.hsl[i] ?? 0;
+      if (this.hslArr[i] !== v) { this.hslArr[i] = v; hslChanged = true; }
+      if (v !== 0) any = true;
+    }
+    if (hslChanged || this.hslOn !== any || this.domDirty) {
+      gl.uniform1fv(L.uHsl, this.hslArr);
+      this.hslOn = any;
+    }
+    gl.uniform1i(L.uHslOn, any ? 1 : 0);
+    if (this.domDirty) {
+      gl.uniform1fv(L.uDom, this.dom);
+      this.domDirty = false;
+    }
 
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }

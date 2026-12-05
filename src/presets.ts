@@ -1,6 +1,6 @@
 import { DEFAULTS, Params, cloneParams } from './params';
 
-export type Category = 'film' | 'camera' | 'aesthetic' | 'bw';
+export type Category = 'film' | 'fuji' | 'camera' | 'aesthetic' | 'bw';
 
 export interface Preset {
   id: string;
@@ -24,6 +24,10 @@ function hsl(map: Record<number, [number, number, number]>): number[] {
   }
   return a;
 }
+
+/** FX Blue của Fuji: xanh dương sâu hơn (mạnh / yếu). */
+const BLUE_S = hsl({ 4: [0, 0.1, -0.06], 5: [0, 0.18, -0.1] });
+const BLUE_W = hsl({ 4: [0, 0.05, -0.03], 5: [0, 0.09, -0.05] });
 
 export const PRESETS: Preset[] = [
   // ----- Phim -----
@@ -440,6 +444,90 @@ export const PRESETS: Preset[] = [
   {
     id: 'hp5', cat: 'bw', vi: 'HP5 mềm', en: 'HP5 Soft',
     p: { mono: 1, contrast: 0.15, shadows: 0.1, highlights: -0.05, fade: 0.14, grain: 0.38, vignette: 0.15 },
+  },
+
+  // ----- Công thức màu Fujifilm (quy đổi từ thông số máy ảnh sang thông số của app, xấp xỉ) -----
+  // Classic Chrome: màu trầm, tương phản vừa. Classic Neg.: tương phản cao, bóng ngả lục lam, sáng ngả ấm.
+  // Tone curve H/S: H âm = vùng sáng dịu, S âm = vùng tối nhấc lên. FX Blue: tông xanh dương sâu hơn.
+  {
+    id: 'fx-coconut-soda', cat: 'fuji', vi: 'Coconut Soda', en: 'Coconut Soda',
+    p: { contrast: 0.1, saturation: -0.12, fade: 0.08, tint: -0.04, highlights: -0.14, shadows: 0.14, shadowColor: '#2a4a5a', shadowAmt: 0.15, hsl: BLUE_S },
+  },
+  {
+    id: 'fx-vanilla-parfait', cat: 'fuji', vi: 'Vanilla Parfait', en: 'Vanilla Parfait',
+    p: { contrast: 0.12, saturation: -0.16, fade: 0.08, tint: -0.02, highlights: -0.14, highlightColor: '#fff0d0', highlightAmt: 0.1, hsl: BLUE_S },
+  },
+  {
+    id: 'fx-summer-returns', cat: 'fuji', vi: 'Summer Returns', en: 'Summer Returns',
+    p: { contrast: 0.14, saturation: -0.06, fade: 0.06, temperature: 0.16, highlights: -0.14, shadows: -0.07, grain: 0.12, hsl: BLUE_S },
+  },
+  {
+    id: 'fx-sanchome-diary', cat: 'fuji', vi: 'Sanchome Diary', en: 'Sanchome Diary',
+    p: { contrast: 0.22, saturation: -0.45, fade: 0.1, temperature: -0.03, highlights: -0.14, shadows: 0.14, grain: 0.12 },
+  },
+  {
+    id: 'fx-long-holiday', cat: 'fuji', vi: 'Long Holiday', en: 'Long Holiday',
+    p: { contrast: 0.18, saturation: 0.04, fade: 0.08, temperature: 0.04, tint: -0.05, highlights: -0.14, shadows: 0.14, shadowColor: '#1f5a58', shadowAmt: 0.2, highlightColor: '#f0d4a0', highlightAmt: 0.12, grain: 0.12, hsl: BLUE_S },
+  },
+  {
+    id: 'fx-longest-movie', cat: 'fuji', vi: 'Longest Movie', en: 'Longest Movie',
+    p: { exposure: -0.05, contrast: 0.12, saturation: -0.12, temperature: 0.12, highlights: -0.14, shadows: -0.04, grain: 0.12, hsl: BLUE_S },
+  },
+  {
+    id: 'fx-sunglasses', cat: 'fuji', vi: 'Sunglasses', en: 'Sunglasses',
+    p: { contrast: 0.2, saturation: 0.04, fade: 0.06, temperature: -0.02, tint: -0.03, highlights: -0.14, shadows: 0.14, shadowColor: '#1f5a58', shadowAmt: 0.2, grain: 0.12, hsl: BLUE_S },
+  },
+  {
+    id: 'fx-iced-tea', cat: 'fuji', vi: 'Long Island Iced Tea', en: 'Long Island Iced Tea',
+    p: { contrast: 0.1, saturation: -0.06, fade: 0.06, temperature: 0.12, highlights: 0.07, grain: 0.1, hsl: BLUE_W },
+  },
+  {
+    id: 'fx-wizard-of-oz', cat: 'fuji', vi: 'The Wizard of Oz', en: 'The Wizard of Oz',
+    p: { contrast: 0.2, saturation: 0.12, fade: 0.08, tint: -0.05, shadowColor: '#1f5a58', shadowAmt: 0.2, highlightColor: '#f0d4a0', highlightAmt: 0.12, grain: 0.1 },
+  },
+  {
+    id: 'fx-night-chapter', cat: 'fuji', vi: 'Chapter Seven of Night', en: 'Chapter Seven of Night',
+    p: { contrast: 0.12, saturation: -0.1, highlights: -0.07, shadows: 0.07, vignette: 0.15, grain: 0.12 },
+  },
+  {
+    id: 'fx-daily', cat: 'fuji', vi: 'Phong cách đời thường', en: 'Everyday',
+    p: { contrast: 0.18, saturation: 0.2, fade: 0.1, temperature: -0.03, highlights: -0.14, shadowColor: '#1f5a58', shadowAmt: 0.15, grain: 0.35, hsl: BLUE_W },
+  },
+  {
+    id: 'fx-sunset-sea', cat: 'fuji', vi: 'Biển hoàng hôn', en: 'Sunset Sea',
+    p: { contrast: 0.08, saturation: 0.2, fade: 0.1, temperature: 0.03, highlights: 0.14, shadows: 0.14, shadowColor: '#2a4a5a', shadowAmt: 0.15, grain: 0.35, hsl: BLUE_S },
+  },
+  {
+    id: 'fx-cinematic', cat: 'fuji', vi: 'Phong cách điện ảnh', en: 'Cinematic',
+    p: { contrast: 0.2, saturation: 0.05, fade: 0.08, highlights: -0.14, shadows: 0.07, shadowColor: '#1f5a58', shadowAmt: 0.2, vignette: 0.1, grain: 0.35, hsl: BLUE_S },
+  },
+  {
+    id: 'fx-kodak', cat: 'fuji', vi: 'Phim Kodak', en: 'Kodak-style',
+    p: { contrast: 0.14, saturation: -0.06, fade: 0.05, temperature: 0.02, highlights: -0.07, shadows: -0.07, highlightColor: '#ffe0b0', highlightAmt: 0.15, hsl: BLUE_W },
+  },
+  {
+    id: 'fx-film-look', cat: 'fuji', vi: 'Phong cách phim', en: 'Film look',
+    p: { contrast: 0.12, saturation: 0.08, fade: 0.08, temperature: -0.1, highlights: 0.14, shadows: 0.14, shadowColor: '#1f5a58', shadowAmt: 0.15, grain: 0.35, hsl: BLUE_S },
+  },
+  {
+    id: 'fx-nostalgia', cat: 'fuji', vi: 'Phong cách hoài cổ', en: 'Nostalgia',
+    p: { contrast: 0.1, saturation: -0.12, fade: 0.15, temperature: 0.18, highlights: 0.14, shadows: 0.14, grain: 0.35, hsl: BLUE_S },
+  },
+  {
+    id: 'fx-fresh', cat: 'fuji', vi: 'Phong cách tươi mới', en: 'Fresh',
+    p: { contrast: 0.08, saturation: -0.02, fade: 0.06, temperature: 0.04, tint: -0.08, highlights: -0.07, shadows: -0.07, hsl: BLUE_W },
+  },
+  {
+    id: 'fx-japanese-romance', cat: 'fuji', vi: 'Japanese Romance', en: 'Japanese Romance',
+    p: { contrast: 0.14, saturation: 0.02, fade: 0.06, temperature: -0.04, highlights: -0.1, shadows: -0.17, hsl: BLUE_S },
+  },
+  {
+    id: 'fx-hong-kong', cat: 'fuji', vi: 'Roto Hong Kong', en: 'Roto Hong Kong',
+    p: { contrast: 0.22, saturation: 0.08, fade: 0.06, temperature: 0.08, highlights: 0.07, shadows: -0.14, shadowColor: '#1f5a58', shadowAmt: 0.2, highlightColor: '#f0d4a0', highlightAmt: 0.1, hsl: BLUE_S },
+  },
+  {
+    id: 'fx-gorgeous-streets', cat: 'fuji', vi: 'Gorgeous Streets', en: 'Gorgeous Streets',
+    p: { contrast: 0.18, saturation: 0.12, fade: 0.06, temperature: -0.1, highlights: -0.07, shadows: 0.1, shadowColor: '#1f5a58', shadowAmt: 0.2, hsl: hsl({ 3: [0, 0.12, 0], 5: [0, 0.08, -0.05] }) },
   },
 ];
 

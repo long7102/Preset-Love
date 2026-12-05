@@ -151,6 +151,7 @@ const dict: Record<string, [string, string]> = {
   fxTitle: ['Hiệu ứng thêm', 'Extra effects'],
 
   'cat.film': ['Phim', 'Film'],
+  'cat.fuji': ['Công thức Fuji', 'Fuji recipes'],
   'cat.camera': ['Máy ảnh', 'Cameras'],
   'cat.aesthetic': ['Dễ thương', 'Aesthetic'],
   'cat.bw': ['Đen trắng, điện ảnh', 'B&W, cinema'],

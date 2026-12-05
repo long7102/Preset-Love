@@ -916,7 +916,7 @@ function thumbBody(cv: HTMLCanvasElement, name: string, i: number): HTMLElement[
   return [frame, tag];
 }
 
-const CATS = ['film', 'camera', 'aesthetic', 'bw', 'mine'];
+const CATS = ['film', 'fuji', 'camera', 'aesthetic', 'bw', 'mine'];
 
 /** Một dải bộ lọc liền mạch, chia theo nhóm: vuốt ngang để đi qua từng nhóm, thanh chip phía trên sáng theo nhóm đang xem. */
 function fillThumbs(): void {

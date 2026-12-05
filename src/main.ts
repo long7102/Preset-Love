@@ -16,6 +16,7 @@ import { FRAMES, FrameKind, TEXT_STYLES, TextStyle, drawBlend, drawFrame, format
 import { canisterSvg } from './film';
 import { isStandalone, showGuide } from './guide';
 import { markTourSeen, startTour, tourSeen } from './tour';
+import { askConfirm, askText } from './dialog';
 import { addRecent, clearRecent, listRecent } from './history';
 
 // ---------- Trạng thái ----------
@@ -953,9 +954,9 @@ function fillThumbs(): void {
       b.addEventListener('click', () => applyPreset(pr.id));
       if (pr.mine) {
         const del = h('span', 'del', '×');
-        del.addEventListener('click', (ev) => {
+        del.addEventListener('click', async (ev) => {
           ev.stopPropagation();
-          if (!confirm(t('deletePreset'))) return;
+          if (!(await askConfirm(t('deletePreset'), t('dlgDelete'), t('dlgCancel'), true))) return;
           state.userPresets = state.userPresets.filter((u) => u.id !== pr.id);
           if (state.activePreset === pr.id) state.activePreset = null;
           saveUserPresets();
@@ -1037,8 +1038,8 @@ function tabPresets(): void {
     acts.append(b);
   };
   add(t('fromPhoto'), () => $<HTMLInputElement>('refImg').click());
-  add(t('savePreset'), () => {
-    const name = (prompt(t('namePrompt'), '') ?? '').trim().slice(0, 40);
+  add(t('savePreset'), async () => {
+    const name = await askText(t('namePrompt'), t('save'), t('dlgCancel'));
     if (!name) return;
     state.userPresets.push({ id: 'u' + Date.now(), name, p: cloneParams(state.params) });
     saveUserPresets();
@@ -1309,10 +1310,10 @@ $('btnOpen').addEventListener('click', () => pickFiles('open'));
 $('btnMulti').addEventListener('click', () => pickFiles(state.loaded ? 'add' : 'open'));
 $('btnMultiHome').addEventListener('click', () => pickFiles('open'));
 $('btnChoose').addEventListener('click', () => pickFiles('open'));
-$('btnHome').addEventListener('click', () => {
+$('btnHome').addEventListener('click', async () => {
   closeMenus();
   if (!state.loaded) return;
-  if (undoStack.length && !confirm(t('homeConfirm'))) return;
+  if (undoStack.length && !(await askConfirm(t('homeConfirm'), t('dlgOk'), t('dlgCancel')))) return;
   state.loaded = false;
   batch.length = 0;
   batchLook.length = 0;
@@ -1371,7 +1372,7 @@ $<HTMLInputElement>('refImg').addEventListener('change', async (e) => {
     showTab('presets');
     // đợi ảnh vẽ lại xong rồi mới hỏi tên, để người dùng thấy kết quả
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    const name = (prompt(t('fromPhotoName'), '') ?? '').trim().slice(0, 40);
+    const name = (await askText(t('fromPhotoName'), t('save'), t('dlgCancel'))) ?? '';
     if (name) {
       state.userPresets.push({ id: 'u' + Date.now(), name, p: cloneParams(state.params) });
       saveUserPresets();
@@ -1654,6 +1655,18 @@ setLang(getLang());
 applyLang();
 
 
+
+// Màn hình chờ: giữ đủ lâu để hoạt ảnh vẽ xong (tối thiểu ~1,5 giây kể từ lúc mở), rồi mờ dần
+{
+  const splash = document.getElementById('splash');
+  if (splash) {
+    const wait = Math.max(0, 1500 - performance.now());
+    void Promise.all([document.fonts?.ready, new Promise((r) => setTimeout(r, wait))]).then(() => {
+      splash.classList.add('out');
+      setTimeout(() => splash.remove(), 450);
+    });
+  }
+}
 
 // PWA
 if ('serviceWorker' in navigator && import.meta.env.PROD) {

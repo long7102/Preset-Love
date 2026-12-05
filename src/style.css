@@ -713,12 +713,12 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 
 .term { white-space: pre-line; }
 
-#tourAsk { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); background: rgba(0, 0, 0, 0.45); }
-#tourAsk .ask-card { width: 100%; max-width: 360px; padding: 20px; border-radius: 20px; background: var(--card); color: var(--card-ink); }
-#tourAsk p { margin: 0 0 16px; font-size: 17px; font-weight: 700; line-height: 1.3; }
-#tourAsk .ask-row { display: flex; gap: 10px; }
-#tourAsk .btn { flex: 1; padding: 13px 10px; background: #14110b; color: #ebe5d3; }
-#tourAsk .btn.primary { background: var(--amber); color: var(--amber-ink); }
+#tourAsk, #dlg { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); background: rgba(0, 0, 0, 0.45); }
+#tourAsk .ask-card, #dlg .ask-card { width: 100%; max-width: 360px; padding: 20px; border-radius: 20px; background: var(--card); color: var(--card-ink); }
+#tourAsk p, #dlg p { margin: 0 0 16px; font-size: 17px; font-weight: 700; line-height: 1.3; }
+#tourAsk .ask-row, #dlg .ask-row { display: flex; gap: 10px; }
+#tourAsk .btn, #dlg .btn { flex: 1; padding: 13px 10px; background: #14110b; color: #ebe5d3; }
+#tourAsk .btn.primary, #dlg .btn.primary { background: var(--amber); color: var(--amber-ink); }
 
 #bgjob { position: fixed; width: max-content; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 55; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); padding: 10px 10px 10px 14px; border-radius: 999px; background: #14110b; color: #ebe5d3; font-size: 14px; font-weight: 600; line-height: 1.25; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35); } /* taste-skill-ignore: floating status pill */
 #bgjob[hidden] { display: none; }
@@ -733,3 +733,23 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 #loupe.below { transform: translate(-50%, 22px); }
 #loupe[hidden] { display: none; }
 #loupe i { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1.5px #14110b; } /* viền kép trắng + đen: màu nào cũng nhìn rõ */
+#dlg { z-index: 70; }
+#dlg .btn.primary.danger { background: #b23a2c; color: #fff; }
+#dlg .ask-input { width: 100%; margin: 0 0 16px; padding: 13px 14px; border-radius: 12px; border: 1.5px solid var(--card-muted); background: transparent; color: var(--card-ink); font: inherit; font-size: 16px; }
+#dlg .ask-input:focus { outline: 2px solid var(--amber); outline-offset: 1px; border-color: transparent; }
+
+/* Màn hình chờ lúc mở app: khung ảnh được vẽ, trái tim hiện ra, rồi tên app */
+#splash { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: var(--ground); color: var(--head); transition: opacity 0.4s ease; animation: spfail 0.4s ease 8s forwards; }
+#splash.out { opacity: 0; pointer-events: none; }
+#splash .sp-mark { width: 84px; height: 84px; stroke: var(--amber); stroke-width: 2; }
+#splash .sp-frame, #splash .sp-heart { stroke-dasharray: 1; stroke-dashoffset: 1; animation: spdraw 0.9s cubic-bezier(0.65, 0, 0.35, 1) forwards; }
+#splash .sp-heart { animation-delay: 0.35s; }
+#splash .sp-name { font-family: 'Playfair Display', Georgia, serif; font-size: 26px; font-weight: 700; letter-spacing: -0.01em; opacity: 0; animation: spname 0.6s ease 0.9s forwards; }
+/* đường lui: nếu script lỗi không gỡ được màn hình chờ thì tự mờ đi sau 8 giây */
+@keyframes spfail { to { opacity: 0; visibility: hidden; } }
+@keyframes spdraw { to { stroke-dashoffset: 0; } }
+@keyframes spname { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  #splash .sp-frame, #splash .sp-heart { animation: none; stroke-dashoffset: 0; }
+  #splash .sp-name { animation: none; opacity: 1; }
+}

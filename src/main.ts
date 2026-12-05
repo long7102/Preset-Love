@@ -20,7 +20,6 @@ import { askConfirm, askText } from './dialog';
 import { addRecent, clearRecent, listRecent } from './history';
 import { openViewer } from './viewer';
 import { colorName } from './colorname';
-import { adjArray, buildRegion, cleanRegions, drawOverlay, newPack, packAll, paintStroke, strip as stripRegion, writeChannel, type Pack, type Region, type RegionData, type Stroke } from './local';
 import { analyse, suggest, type Stats, type Tag } from './suggest';
 import { openCrop, renderCrop, isIdentity, type CropState } from './crop';
 import { clearDraft, loadDraft, loadDraftMeta, saveDraftImage, saveDraftMeta, type DraftMeta } from './draft';
@@ -48,12 +47,6 @@ const state = {
   picked: '#ff7aa8',
   palette: [] as string[],
   userPresets: loadUserPresets(),
-  regions: [] as Region[],
-  region: 0,
-  brush: 'off' as 'off' | 'add' | 'erase',
-  brushR: 0.08,
-  brushSoft: 0.6,
-  showMask: true,
 };
 
 function loadUserPresets(): UserPreset[] {
@@ -194,7 +187,6 @@ function paintFx(): void {
 
 function render(): void {
   if (!state.loaded) return;
-  renderer.setLocalAdj(adjArray(state.regions));
   renderer.setFocus(state.fx.bx, state.fx.by, state.fx.br, state.fx.blur);
   renderer.draw(state.params, { split: holding ? 1 : state.compare ? state.split : 0, lutAmt: state.hasLut ? state.lutAmt : 0 });
   paintStamp();
@@ -207,7 +199,7 @@ function stampMode(id: string | null = state.activePreset): number {
 }
 // ---------- Hoàn tác / làm lại ----------
 const FX_DEFAULT = { frame: 'none' as FrameKind, caption: '', date: '', tstyle: 'bottom' as TextStyle, leak: 0, seed: 0, blur: 0, bx: 0.5, by: 0.45, br: 0.28 };
-const snapOf = (): string => JSON.stringify({ p: state.params, id: state.activePreset, k: state.intensity, fx: state.fx, rg: state.regions.map(stripRegion) });
+const snapOf = (): string => JSON.stringify({ p: state.params, id: state.activePreset, k: state.intensity, fx: state.fx });
 let undoStack: string[] = [];
 let redoStack: string[] = [];
 let histCur = '';
@@ -242,7 +234,6 @@ function histApply(snap: string): void {
   state.intensity = typeof o.k === 'number' ? o.k : 1;
   Object.assign(state.fx, FX_DEFAULT, o.fx);
   state.fx.blur = 0;
-  setRegions(cleanRegions(o.rg));
   histCur = snap;
   layout();
   schedule();
@@ -365,9 +356,9 @@ let batchIdx = 0;
 /** Bộ lọc riêng của từng ảnh trong nhóm (ảnh chưa chỉnh riêng thì dùng bộ lọc đang hiện). */
 interface BlurFx { blur: number; bx: number; by: number; br: number }
 const BLUR_OFF: BlurFx = { blur: 0, bx: 0.5, by: 0.45, br: 0.28 };
-interface Look { p: Params; id: string | null; k: number; shot: boolean; rg: RegionData[]; bf?: BlurFx }
+interface Look { p: Params; id: string | null; k: number; shot: boolean; bf?: BlurFx }
 const batchLook: (Look | undefined)[] = [];
-const lookNow = (): Look => ({ p: cloneParams(state.params), id: state.activePreset, k: state.intensity, shot: state.shot, rg: state.regions.map(stripRegion), bf: { blur: state.fx.blur, bx: state.fx.bx, by: state.fx.by, br: state.fx.br } });
+const lookNow = (): Look => ({ p: cloneParams(state.params), id: state.activePreset, k: state.intensity, shot: state.shot, bf: { blur: state.fx.blur, bx: state.fx.bx, by: state.fx.by, br: state.fx.br } });
 
 function renderBatch(): void {
   batchEl.textContent = '';
@@ -394,9 +385,7 @@ function renderBatch(): void {
     const all = h('button', 'ball', t('applyAll'));
     all.addEventListener('click', () => {
       const cur = lookNow();
-      // vùng tự tô chỉ đúng cho tấm đang chỉnh; vùng tự nhận (trời, da) thì dùng được cho cả nhóm
-      const shared = cur.rg.filter((r) => r.kind !== 'brush').map((r) => ({ ...r, strokes: [] }));
-      batch.forEach((_, j) => { batchLook[j] = { ...cur, p: cloneParams(cur.p), rg: j === batchIdx ? cur.rg : shared }; });
+      batch.forEach((_, j) => { batchLook[j] = { ...cur, p: cloneParams(cur.p) }; });
       toast(t('appliedAll'));
     });
     batchEl.append(all);
@@ -407,8 +396,8 @@ function switchBatch(i: number): void {
   if (i === batchIdx || !batch[i]) return;
   const cur = lookNow();
   batchLook[batchIdx] = cur;
-  // ảnh chưa mở lần nào: dùng bộ lọc hiện tại, vùng tự tô chỉ đúng cho ảnh gốc nên bỏ đi
-  const keep = batchLook[i] ?? { ...cur, rg: cur.rg.filter((r) => r.kind !== 'brush').map((r) => ({ ...r, strokes: [] })), bf: { ...BLUR_OFF } };
+  // ảnh chưa mở lần nào: dùng bộ lọc hiện tại
+  const keep = batchLook[i] ?? { ...cur, bf: { ...BLUR_OFF } };
   batchIdx = i;
   setSource(batch[i], false, true);
   state.params = cloneParams(keep.p);
@@ -416,7 +405,6 @@ function switchBatch(i: number): void {
   state.intensity = keep.k;
   state.shot = keep.shot;
   Object.assign(state.fx, keep.bf ?? BLUR_OFF);
-  setRegions(keep.rg ?? []);
   histReset();
   showTab(state.tab);
   schedule();
@@ -506,10 +494,6 @@ function replaceSource(c: HTMLCanvasElement): void {
   state.palette = extractPalette(c, 6);
   setThumbSource(c);
   infoEl.textContent = `${c.width} × ${c.height}`;
-  if (state.regions.length) {
-    clearRegions();
-    toast(t('rgReset'), 3500);
-  }
   layout();
   schedule();
   showTab(state.tab);
@@ -545,7 +529,7 @@ function draftMeta(): DraftMeta | null {
   if (!curSrc || !state.loaded) return null;
   return {
     v: 1, thumb: draftThumb, at: Date.now(), params: state.params, activePreset: state.activePreset, intensity: state.intensity,
-    fx: state.fx, tab: state.tab, stampDate: state.stampDate.toISOString(), shot: state.shot, crop: cropInfo.get(curSrc)?.st ?? null, regions: state.regions.map(stripRegion),
+    fx: state.fx, tab: state.tab, stampDate: state.stampDate.toISOString(), shot: state.shot, crop: cropInfo.get(curSrc)?.st ?? null,
   };
 }
 
@@ -668,7 +652,6 @@ async function resumeDraft(): Promise<void> {
         Object.assign(state.fx, FX_DEFAULT, m.fx as object);
         state.fx.blur = 0;
         state.shot = m.shot === true;
-        setRegions(cleanRegions(m.regions));
         const sd = new Date(m.stampDate);
         if (!isNaN(sd.getTime())) state.stampDate = sd;
         if (typeof m.tab === 'string' && TABS.includes(m.tab)) state.tab = m.tab;
@@ -712,7 +695,6 @@ function setSource(c: HTMLCanvasElement, record = true, keepBatch = false): void
   renderer.setLut(null);
   state.palette = extractPalette(c, 6);
   if (state.palette[0]) state.picked = state.palette[0];
-  clearRegions();
   histReset();
   if (!keepBatch) {
     draftOwned = false;
@@ -929,8 +911,6 @@ function showTab(id: string): void {
     presets: tabPresets, adjust: tabAdjust, hsl: tabHsl, tone: tabTone, frame: tabFrame,
   };
   builders[id]();
-  updateOverlay();
-  updateModes();
 }
 
 // Một hàng tham số cuộn ngang + một thước kẻ cho tham số đang chọn
@@ -1165,22 +1145,20 @@ function thumbBody(cv: HTMLCanvasElement, name: string, i: number): HTMLElement[
 
 const CATS = ['film', 'fuji', 'camera', 'aesthetic', 'bw', 'mine'];
 // ---------- Chép và dán bộ chỉnh ----------
-interface Clip { p: Params; id: string | null; k: number; rg: RegionData[] }
+interface Clip { p: Params; id: string | null; k: number }
 const CLIP_KEY = 'pl.clip';
 function loadClip(): Clip | null {
   try {
     const o = JSON.parse(localStorage.getItem(CLIP_KEY) ?? 'null');
     if (!o) return null;
-    return { p: sanitizeParams(o.p), id: typeof o.id === 'string' ? o.id : null, k: typeof o.k === 'number' ? Math.min(1, Math.max(0, o.k)) : 1, rg: cleanRegions(o.rg).filter((r) => r.kind !== 'brush') };
+    return { p: sanitizeParams(o.p), id: typeof o.id === 'string' ? o.id : null, k: typeof o.k === 'number' ? Math.min(1, Math.max(0, o.k)) : 1 };
   } catch {
     return null;
   }
 }
 let clip: Clip | null = loadClip();
 function copyEdits(): void {
-  // vùng tự tô chỉ đúng cho đúng tấm ảnh đó nên không chép; vùng tự nhận (trời, da) thì chép
-  const rg = state.regions.map(stripRegion).filter((r) => r.kind !== 'brush').map((r) => ({ ...r, strokes: [] }));
-  clip = { p: cloneParams(state.params), id: state.activePreset, k: state.intensity, rg };
+  clip = { p: cloneParams(state.params), id: state.activePreset, k: state.intensity };
   try {
     localStorage.setItem(CLIP_KEY, JSON.stringify(clip));
   } catch {
@@ -1194,7 +1172,6 @@ function pasteEdits(): void {
   state.params = cloneParams(clip.p);
   state.activePreset = clip.id;
   state.intensity = clip.k;
-  setRegions(clip.rg);
   layout();
   schedule();
   showTab(state.tab);
@@ -1406,102 +1383,6 @@ function suggestSection(): HTMLElement {
   return box;
 }
 
-// ---------- Chỉnh riêng từng vùng ----------
-const maskView = $<HTMLCanvasElement>('maskView');
-const brushRing = $('brushRing');
-let pack: Pack | null = null;
-
-function syncMasks(): void {
-  pack = curSrc ? packAll(state.regions, curSrc) : null;
-  renderer.setMask(pack);
-  updateOverlay();
-  schedule();
-}
-function clearRegions(): void {
-  state.regions = [];
-  state.region = 0;
-  state.brush = 'off';
-  pack = null;
-  renderer.setMask(null);
-  updateOverlay();
-  updateModes();
-}
-function setRegions(data: RegionData[]): void {
-  if (!curSrc) return;
-  if (!data.length && !state.regions.length) return;
-  state.regions = data.map((d) => buildRegion(d, curSrc!));
-  state.region = Math.min(state.region, Math.max(0, state.regions.length - 1));
-  if (!state.regions.length) state.brush = 'off';
-  syncMasks();
-  updateModes();
-}
-function updateOverlay(): void {
-  const on = state.tab === 'local' && state.showMask && state.loaded;
-  drawOverlay(maskView, on ? state.regions[state.region] ?? null : null);
-}
-const paintActive = (): boolean => state.loaded && state.tab === 'local' && state.brush !== 'off' && !!state.regions[state.region] && !state.pickMode && !state.compare;
-function updateModes(): void {
-  view.classList.toggle('painting', paintActive());
-  if (!paintActive()) brushRing.hidden = true;
-}
-
-
-// Tô lên ảnh bằng cọ
-let stroke: Stroke | null = null;
-let paintRaf = 0;
-function ring(e: PointerEvent): void {
-  if (!paintActive()) return;
-  const sr = stage.getBoundingClientRect();
-  const vr = view.getBoundingClientRect();
-  const d = state.brushR * 2 * vr.width;
-  brushRing.style.width = brushRing.style.height = `${d}px`;
-  brushRing.style.left = `${e.clientX - sr.left}px`;
-  brushRing.style.top = `${e.clientY - sr.top}px`;
-  brushRing.hidden = false;
-}
-function flushPaint(): void {
-  paintRaf = 0;
-  const reg = state.regions[state.region];
-  if (!reg || !curSrc) return;
-  pack ??= newPack(reg.cv.width, reg.cv.height);
-  writeChannel(pack, state.region, reg);
-  renderer.setMask(pack);
-  updateOverlay();
-  schedule();
-}
-view.addEventListener('pointerdown', (e) => {
-  if (!paintActive() || e.button > 0) return;
-  const reg = state.regions[state.region];
-  const r = view.getBoundingClientRect();
-  view.setPointerCapture(e.pointerId);
-  stroke = { pts: [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height], r: state.brushR, soft: state.brushSoft, erase: state.brush === 'erase' };
-  paintStroke(reg, stroke, 0);
-  ring(e);
-  if (!paintRaf) paintRaf = requestAnimationFrame(flushPaint);
-  e.preventDefault();
-});
-view.addEventListener('pointermove', (e) => {
-  ring(e);
-  if (!stroke) return;
-  const reg = state.regions[state.region];
-  const r = view.getBoundingClientRect();
-  const from = stroke.pts.length / 2;
-  stroke.pts.push(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)));
-  paintStroke(reg, stroke, from);
-  if (!paintRaf) paintRaf = requestAnimationFrame(flushPaint);
-});
-view.addEventListener('pointerleave', () => { if (!stroke) brushRing.hidden = true; });
-const endStroke = (): void => {
-  if (!stroke) return;
-  const reg = state.regions[state.region];
-  if (reg) reg.strokes.push(stroke);
-  stroke = null;
-  brushRing.hidden = true;
-  flushPaint();
-};
-window.addEventListener('pointerup', endStroke);
-window.addEventListener('pointercancel', endStroke);
-
 // ---------- Xuất / nhập ----------
 async function shareOrDownload(blob: Blob, name: string, type: string): Promise<'shared' | 'downloaded' | 'cancel'> {
   const file = new File([blob], name, { type });
@@ -1622,9 +1503,6 @@ async function saveAll(): Promise<void> {
       // nhường luồng chính để editor không bị khựng
       await new Promise((r) => setTimeout(r, 40));
       bgRenderer.setImage(job.src);
-      const rs = (job.look.rg ?? []).map((d) => buildRegion(d, job.src));
-      bgRenderer.setMask(packAll(rs, job.src));
-      bgRenderer.setLocalAdj(adjArray(rs));
       const bf = job.look.bf ?? BLUR_OFF;
       bgRenderer.setFocus(bf.bx, bf.by, bf.br, bf.blur);
       const blob = await composeExport({ r: bgRenderer, p: job.look.p, lutAmt: 0, stamp: stampMode(job.look.id), fx, stampDate });
@@ -1640,7 +1518,6 @@ async function saveAll(): Promise<void> {
     const tiny = document.createElement('canvas');
     tiny.width = tiny.height = 1;
     bgRenderer?.setImage(tiny);
-    bgRenderer?.setMask(null);
   }
 }
 
@@ -1903,7 +1780,7 @@ grip.addEventListener('pointercancel', () => { dragging = false; });
 // (bên trái màu gốc, bên phải màu đã chỉnh). Bấm nút So sánh lần nữa để tắt.
 let swipe: { x: number; on: boolean } | null = null;
 view.addEventListener('pointerdown', (e) => {
-  if (state.pickMode || !state.loaded || e.button > 0 || paintActive()) return;
+  if (state.pickMode || !state.loaded || e.button > 0) return;
   swipe = { x: e.clientX, on: state.compare };
   if (state.compare) moveTo(e.clientX);
 });
@@ -2009,7 +1886,7 @@ function setHold(on: boolean): void {
   schedule();
 }
 view.addEventListener('pointerdown', (e) => {
-  if (state.pickMode || state.compare || !state.loaded || e.button > 0 || paintActive()) return;
+  if (state.pickMode || state.compare || !state.loaded || e.button > 0) return;
   clearTimeout(holdTimer);
   holdTimer = window.setTimeout(() => setHold(true), 160);
 });

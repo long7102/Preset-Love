@@ -50,6 +50,7 @@ const dict: Record<string, [string, string]> = {
   cropCancel: ['Huỷ', 'Cancel'],
   cropDone: ['Xong', 'Done'],
   resume: ['Tiếp tục chỉnh sửa', 'Continue editing'],
+  draftReplace: ['Em đang có một tấm chỉnh dở. Lưu tấm này thì tấm cũ sẽ mất. Em chắc chưa?', 'You have an unfinished photo. Saving this one replaces it. Continue?'],
   resumeFail: ['Anh không mở lại được tấm đó, em chọn ảnh mới nhé', 'Could not reopen it, please pick a photo'],
   homeSaved: ['Có anh lo đây rồi, ảnh không mất được đâu', 'Got it covered, your photo is safe'],
   recent: ['Ảnh gần đây', 'Recent photos'],

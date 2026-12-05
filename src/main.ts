@@ -403,7 +403,8 @@ function switchBatch(i: number): void {
   if (i === batchIdx || !batch[i]) return;
   const cur = lookNow();
   batchLook[batchIdx] = cur;
-  const keep = batchLook[i] ?? cur;
+  // ảnh chưa mở lần nào: dùng bộ lọc hiện tại, vùng tự tô chỉ đúng cho ảnh gốc nên bỏ đi
+  const keep = batchLook[i] ?? { ...cur, rg: cur.rg.filter((r) => r.kind !== 'brush').map((r) => ({ ...r, strokes: [] })) };
   batchIdx = i;
   setSource(batch[i], false, true);
   state.params = cloneParams(keep.p);
@@ -551,31 +552,54 @@ async function draftImageNow(): Promise<void> {
   draftThumb = tc.toDataURL('image/jpeg', 0.7);
   const blob = await new Promise<Blob | null>((r) => base.toBlob(r, 'image/jpeg', 0.92));
   const meta = draftMeta();
-  if (blob && meta) await saveDraftImage(blob, meta);
+  if (blob && meta) {
+    await saveDraftImage(blob, meta);
+    draftImgDone = true;
+  }
 }
-function draftImageSoon(): void {
-  clearTimeout(draftImgTimer);
-  draftImgTimer = window.setTimeout(() => void draftImageNow(), 1500);
+let draftOwned = false; // bản nháp hiện có đã thuộc về tấm đang mở
+let draftDeclined = false; // em không muốn thay bản nháp cũ bằng tấm này
+let draftAsking = false;
+let draftImgDone = false;
+/** Chỉ ghi bản nháp khi tấm đang mở đã được chỉnh; nếu sắp đè lên một bản nháp của tấm khác thì hỏi trước. */
+async function draftGate(): Promise<boolean> {
+  if (draftOwned) return true;
+  if (draftDeclined || draftAsking || !undoStack.length) return false;
+  draftAsking = true;
+  try {
+    const had = await loadDraftMeta();
+    if (had && !(await askConfirm(t('draftReplace'), t('dlgOk'), t('dlgCancel')))) {
+      draftDeclined = true;
+      return false;
+    }
+    draftOwned = true;
+    return true;
+  } finally {
+    draftAsking = false;
+  }
+}
+async function draftWrite(): Promise<void> {
+  if (!(await draftGate())) return;
+  if (!draftImgDone) {
+    await draftImageNow();
+    return;
+  }
+  const m = draftMeta();
+  if (m && m.thumb) await saveDraftMeta(m);
 }
 function draftMetaSoon(): void {
   if (skipDraft || !state.loaded) return;
   clearTimeout(draftMetaTimer);
   draftMetaTimer = window.setTimeout(() => {
     draftMetaTimer = 0;
-    if (draftImgTimer) return; // ảnh sắp được cất, kèm luôn thông số
-    const m = draftMeta();
-    if (m && m.thumb) void saveDraftMeta(m);
+    void draftWrite();
   }, 1200);
 }
 /** Cất ngay mọi thứ còn chờ (trước khi về màn hình chính hoặc thoát app). */
 async function draftFlush(): Promise<void> {
   clearTimeout(draftMetaTimer);
   draftMetaTimer = 0;
-  if (draftImgTimer) await draftImageNow();
-  else {
-    const m = draftMeta();
-    if (m && m.thumb) await saveDraftMeta(m);
-  }
+  if (state.loaded) await draftWrite();
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') void draftFlush();
@@ -631,6 +655,8 @@ async function resumeDraft(): Promise<void> {
         if (!isNaN(sd.getTime())) state.stampDate = sd;
         if (typeof m.tab === 'string') state.tab = m.tab;
         draftThumb = m.thumb;
+        draftOwned = true;
+        draftImgDone = true;
         histReset();
         layout();
         showTab(state.tab);
@@ -670,7 +696,11 @@ function setSource(c: HTMLCanvasElement, record = true, keepBatch = false): void
   if (state.palette[0]) state.picked = state.palette[0];
   clearRegions();
   histReset();
-  if (!skipDraft) draftImageSoon();
+  if (!keepBatch) {
+    draftOwned = false;
+    draftDeclined = false;
+  }
+  draftImgDone = false;
 
   setThumbSource(c);
 
@@ -1358,6 +1388,7 @@ function invertRegion(): void {
   if (!r || !curSrc) return;
   state.regions[state.region] = buildRegion({ ...stripRegion(r), invert: !r.invert }, curSrc);
   syncMasks();
+  showTab('local'); // dựng lại thanh trượt cho đúng vùng mới
 }
 
 function tabLocal(): void {
@@ -1763,7 +1794,7 @@ $('btnHome').addEventListener('click', async () => {
   btnSave.disabled = true;
   layout();
   void refreshResume();
-  toast(t('homeSaved'), 3000);
+  if (draftOwned) toast(t('homeSaved'), 3000);
 });
 const nativeIn = $<HTMLInputElement>('nativeFile');
 $('camNative').addEventListener('click', () => {

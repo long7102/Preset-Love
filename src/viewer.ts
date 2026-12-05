@@ -52,9 +52,11 @@ export function openViewer(blob: Blob, closeLabel: string): void {
   const pts = new Map<number, { x: number; y: number }>();
   let pinch = 0;
   let lastTap = 0;
+  let moved = 0;
   root.addEventListener('pointerdown', (e) => {
     if (e.target === close || close.contains(e.target as Node)) return;
     root.setPointerCapture(e.pointerId);
+    if (pts.size === 0) moved = 0;
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pts.size === 2) {
       const [a, b] = [...pts.values()];
@@ -65,6 +67,7 @@ export function openViewer(blob: Blob, closeLabel: string): void {
     const p = pts.get(e.pointerId);
     if (!p) return;
     if (pts.size === 1) {
+      moved += Math.abs(e.clientX - p.x) + Math.abs(e.clientY - p.y);
       x += e.clientX - p.x;
       y += e.clientY - p.y;
       p.x = e.clientX;
@@ -83,7 +86,8 @@ export function openViewer(blob: Blob, closeLabel: string): void {
     const had = pts.delete(e.pointerId);
     if (!had) return;
     pinch = 0;
-    if (pts.size === 0 && e.type === 'pointerup') {
+    if (pts.size === 0 && e.type === 'pointerup' && moved > 8) lastTap = 0;
+    else if (pts.size === 0 && e.type === 'pointerup') {
       const now = performance.now();
       if (now - lastTap < 300) {
         if (s > fit * 1.05) {

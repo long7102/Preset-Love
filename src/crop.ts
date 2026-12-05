@@ -151,7 +151,9 @@ export function openCrop(base: HTMLCanvasElement, start: CropState | null, tx: C
     function drawPreview(): void {
       const [fw, fh] = fsz();
       const maxW = Math.min(window.innerWidth - 32, 560);
-      const maxH = Math.max(160, window.innerHeight - 300);
+      // chừa đúng chiều cao thật của các nút bên dưới (chip có thể xuống dòng), cộng khoảng cách và lề
+      const ctl = tools.offsetHeight + aspRow.offsetHeight + tiltRow.offsetHeight + actions.offsetHeight + 4 * 12 + 32 + 8;
+      const maxH = Math.max(120, window.innerHeight - ctl);
       scale = Math.min(maxW / fw, maxH / fh);
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       cv.width = Math.max(1, Math.round(fw * scale * dpr));

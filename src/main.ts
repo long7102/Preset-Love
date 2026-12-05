@@ -2132,8 +2132,8 @@ function applyLang(): void {
 const THEMES: { id: string; bg: string; key: string }[] = [
   { id: 'dark', bg: '#000000', key: 'themeDark' },
   { id: 'cream', bg: '#e3d9c2', key: 'themeCream' },
-  { id: 'blush', bg: '#f1d9de', key: 'themeBlush' },
-  { id: 'sage', bg: '#d8e3d2', key: 'themeSage' },
+  { id: 'clay', bg: '#f0eee6', key: 'themeClay' },
+  { id: 'ember', bg: '#262624', key: 'themeEmber' },
   { id: 'midnight', bg: '#0a1224', key: 'themeMidnight' },
 ];
 function applyTheme(id: string): void {

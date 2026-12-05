@@ -1311,7 +1311,6 @@ function tabPresets(): void {
     });
     cats.append(b);
   }
-  bodyEl.append(suggestSection());
   thumbsEl = h('div', 'thumbs');
   bodyEl.append(cats, thumbsEl);
   fillThumbs();
@@ -1323,6 +1322,8 @@ function tabPresets(): void {
       set: (v) => { state.intensity = v; if (state.activePreset) applyPreset(state.activePreset); },
     }),
   );
+  // gợi ý nằm dưới dải bộ lọc để bộ lọc hiện ngay khi mở tab
+  bodyEl.append(suggestSection());
 
   if (state.hasLut) {
     bodyEl.append(

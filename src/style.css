@@ -228,7 +228,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
 .panel {
   grid-area: panel;
   background: var(--ground);
-  height: min(330px, 47dvh);
+  height: min(320px, 44dvh);
   display: flex;
   flex-direction: column;
 }
@@ -248,7 +248,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
   gap: 4px;
   padding: 8px 0 6px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .tab svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .tab svg .fill { fill: currentColor; stroke: none; }
@@ -334,7 +334,7 @@ input[type='range']::-moz-range-thumb { width: 30px; height: 40px; border-radius
 .thumb .frame::before { left: 3px; }
 .thumb .frame::after { right: 3px; }
 .thumb canvas { display: block; width: 62px; height: 62px; }
-.thumb .tag { display: block; padding: 4px 4px; color: #fff; font-size: 11px; font-weight: 600; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 0 0 4px 4px; }
+.thumb .tag { display: block; padding: 4px 4px; color: #fff; font-size: 12px; font-weight: 600; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 0 0 4px 4px; }
 .thumb.active .frame { outline-color: var(--amber); }
 .thumb.active { color: var(--ink); }
 .thumb span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -486,7 +486,7 @@ input.color::-moz-color-swatch { border: 0; border-radius: 8px; }
 .thumbs { align-items: flex-end; scroll-snap-type: x proximity; }
 .thumbs > * { scroll-snap-align: start; }
 .thumbs .noMine { flex: none; align-self: center; width: 150px; margin: 0 0 0 8px; }
-.film { flex: none; width: 100px; text-align: center; color: var(--muted); font-size: 11px; line-height: 1.25; }
+.film { flex: none; width: 100px; text-align: center; color: var(--muted); font-size: 12px; line-height: 1.25; }
 .film.active { color: var(--ink); }
 .film .can { display: block; width: 96px; margin: 0 auto 4px; padding: 0; border-radius: 12px; }
 .film .can svg { display: block; }
@@ -877,3 +877,20 @@ html, body { max-width: 100%; overflow-x: hidden; overscroll-behavior-x: none; }
 .recent-cell { position: relative; }
 .recent-cell .recent-item { width: 100%; }
 .recent-x { position: absolute; top: 0; right: 0; width: 26px; height: 26px; font-size: 18px; line-height: 1; color: #fff; background: rgba(0, 0, 0, 0.55); border-radius: 0 6px 0 8px; }
+
+/* Vùng bấm đủ lớn cho ngón tay (từ 40 đến 44px), giữ nguyên hình dáng */
+.tool { min-height: 44px; }
+.tool.icon-only { min-width: 40px; justify-content: center; }
+.chip { min-height: 40px; }
+.btn.small { min-height: 44px; }
+.top .btn.primary { min-height: 40px; }
+.val { min-height: 36px; padding-left: 8px; padding-right: 8px; }
+.thumb .star, .film .star { width: 40px; height: 40px; }
+.top .link, .top .btn.primary { position: relative; }
+.top .link::after, .top .btn.primary::after { content: ''; position: absolute; inset: -4px -3px; }
+/* Thanh cuộn trong bảng điều khiển: mảnh và kín đáo */
+.tabbody { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.tabbody::-webkit-scrollbar { width: 3px; }
+.tabbody::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+#btnCrop, #btnReset { min-width: 40px; justify-content: center; }
+#btnLang { min-width: 36px; text-align: center; }

@@ -21,7 +21,7 @@ import { addRecent, clearRecent, listRecent } from './history';
 import { openViewer } from './viewer';
 import { addSaved, deleteSaved, listSaved } from './gallery';
 import { colorName } from './colorname';
-import { analyse, suggest, type Stats, type Tag } from './suggest';
+import { analyse, suggest, type Stats } from './suggest';
 import { openCrop, renderCrop, isIdentity, type CropState } from './crop';
 import { clearDraft, loadDraft, loadDraftMeta, saveDraftImage, saveDraftMeta, type DraftMeta } from './draft';
 
@@ -1223,7 +1223,7 @@ function fillThumbs(): void {
       continue;
     }
     for (const [idx, pr] of list.entries()) {
-      if (cat === 'film') {
+      if (pr.cat === 'film') {
         const c = canister(pr.id, pr.name, pr.id === state.activePreset);
         c.addEventListener('click', () => applyPreset(pr.id));
         addStar(c, pr.id);
@@ -1365,7 +1365,7 @@ function suggestSection(): HTMLElement {
     b.append(...thumbBody(cv, pr.name, i));
     paintThumb(cv, pr.p, pr.id);
     b.addEventListener('click', () => applyPreset(pr.id));
-    card.append(b, h('span', 'why', t('sug.' + (pk.tag ?? 'fit') as `sug.${Tag | 'fit'}`)));
+    card.append(b);
     row.append(card);
   }
   box.append(row);

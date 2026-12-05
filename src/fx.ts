@@ -23,8 +23,8 @@ export const BOOTH_TONES: { bg: string; ink: string }[] = [
 export interface FrameLook { frame: FrameKind; round: boolean; tone: number }
 const ROUNDABLE: FrameKind[] = ['white', 'black', 'polaroid', 'instax'];
 
-export type TextStyle = 'bottom' | 'left' | 'right' | 'vertical' | 'center' | 'tilt';
-export const TEXT_STYLES: TextStyle[] = ['bottom', 'left', 'right', 'vertical', 'center', 'tilt'];
+export type TextStyle = 'bottom' | 'left' | 'center' | 'tilt';
+export const TEXT_STYLES: TextStyle[] = ['bottom', 'left', 'tilt', 'center'];
 
 export interface FrameSpec {
   kind: FrameKind;
@@ -85,8 +85,6 @@ const CAPTION_FONT = '"Archivo Variable", system-ui, sans-serif';
 export const STYLE_FONT: Record<string, { css: string; italic?: boolean; scale: number }> = {
   bottom: { css: '"Playfair Display", Georgia, serif', italic: true, scale: 1.12 },
   left: { css: '"Patrick Hand", "Archivo Variable", sans-serif', scale: 1.3 },
-  right: { css: CAPTION_FONT, scale: 1 },
-  vertical: { css: CAPTION_FONT, scale: 1 },
   center: { css: CAPTION_FONT, scale: 1 },
   tilt: { css: '"Dancing Script", "Archivo Variable", cursive', scale: 1.35 },
 };
@@ -142,73 +140,21 @@ function drawText(ctx: CanvasRenderingContext2D, spec: FrameSpec, w: number, h: 
   };
   const pad = u * 0.05;
   const bandSize = Math.min(spec.b * 0.2, u * 0.06);
-
-  if (at) {
-    // chữ do người dùng đặt: giữa điểm đã kéo tới, giữ phông của kiểu đang chọn
-    const cx = at.x * W;
-    const cy = at.y * H;
-    const onPhoto = cx >= spec.l && cx <= spec.l + w && cy >= spec.t && cy <= spec.t + h;
-    ctx.fillStyle = onPhoto ? '#fff' : spec.ink;
-    if (onPhoto) {
-      ctx.shadowColor = 'rgba(0,0,0,0.6)';
-      ctx.shadowBlur = u * 0.016;
-    }
-    const size = style === 'center' ? u * 0.085 : inBand ? Math.max(bandSize, u * 0.04) : u * 0.05;
-    ctx.translate(cx, cy);
-    if (style === 'vertical') ctx.rotate(-Math.PI / 2);
-    else if (style === 'tilt') ctx.rotate(-0.07);
-    block(size, style === 'center' ? 800 : 600, size * 1.4, 'center', 0, 0);
-    ctx.restore();
-    return;
-  }
-
-  switch (style) {
-    case 'left': {
-      const size = inBand ? bandSize : u * 0.05;
-      block(size, 700, size * 1.4, 'left', area.x + pad, inBand ? area.y + area.h / 2 : area.y + area.h - pad - ((lines.length - 1) * size * 1.4) / 2 - size * 0.5);
-      break;
-    }
-    case 'right': {
-      const size = u * 0.036;
-      ctx.fillStyle = ink;
-      block(size, 600, size * 1.45, 'right', spec.l + w - pad, spec.t + pad + size * 0.6 + ((lines.length - 1) * size * 1.45) / 2);
-      break;
-    }
-    case 'vertical': {
-      const size = u * 0.034;
-      ctx.translate(spec.l + pad * 0.9 + size * 0.6, spec.t + h / 2);
-      ctx.rotate(-Math.PI / 2);
-      ctx.fillStyle = '#fff';
-      ctx.shadowColor = 'rgba(0,0,0,0.6)';
-      ctx.shadowBlur = u * 0.016;
-      block(size, 500, size * 1.5, 'center', 0, 0);
-      break;
-    }
-    case 'center': {
-      const size = u * 0.085;
-      ctx.fillStyle = '#fff';
-      ctx.shadowColor = 'rgba(0,0,0,0.55)';
-      ctx.shadowBlur = u * 0.03;
-      block(size, 800, size * 1.15, 'center', spec.l + w / 2, spec.t + h / 2);
-      break;
-    }
-    case 'tilt': {
-      const size = inBand ? Math.min(spec.b * 0.26, u * 0.075) : u * 0.065;
-      const cx = inBand ? W / 2 : spec.l + w * 0.5;
-      const cy = inBand ? area.y + area.h / 2 : spec.t + h - pad * 1.6;
-      ctx.translate(cx, cy);
-      ctx.rotate(-0.07);
-      block(size, 600, size * 1.3, 'center', 0, 0);
-      break;
-    }
-    default: {
-      // bottom: giữa, ở dải dưới (hoặc đáy ảnh)
-      const size = inBand ? bandSize : u * 0.045;
-      const step = size * 1.45;
-      const cy = inBand ? area.y + area.h / 2 : area.y + area.h - pad * 0.9 - ((lines.length - 1) * step) / 2 - size * 0.4;
-      block(size, 500, step, 'center', area.x + area.w / 2, cy);
-    }
-  }
+  // Kiểu chữ chỉ quyết định phông và cỡ; vị trí là chỗ người dùng kéo tới, mặc định ở giữa dải dưới (hoặc đáy ảnh)
+  const base = inBand ? Math.max(bandSize, u * 0.04) : u * 0.045;
+  const size = style === 'center' ? base * 1.25 : base;
+  const step = size * 1.45;
+  const cx = at ? at.x * W : area.x + area.w / 2;
+  const cy = at ? at.y * H : inBand ? area.y + area.h / 2 : area.y + area.h - pad * 0.9 - ((lines.length - 1) * step) / 2 - size * 0.4;
+  const onPhoto = cx >= spec.l && cx <= spec.l + w && cy >= spec.t && cy <= spec.t + h;
+  ctx.fillStyle = onPhoto ? '#fff' : spec.ink;
+  if (onPhoto) {
+    ctx.shadowColor = 'rgba(0,0,0,0.6)';
+    ctx.shadowBlur = u * 0.016;
+  } else ctx.shadowBlur = 0;
+  ctx.translate(cx, cy);
+  if (style === 'tilt') ctx.rotate(-0.07);
+  block(size, style === 'center' ? 800 : 500, step, 'center', 0, 0);
   ctx.restore();
 }
 

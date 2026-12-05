@@ -2129,16 +2129,25 @@ function applyLang(): void {
   $('btnLang').textContent = getLang().toUpperCase();
   showTab(state.tab);
 }
-function applyTheme(cream: boolean): void {
-  if (cream) document.documentElement.dataset.theme = 'cream';
-  else delete document.documentElement.dataset.theme;
-  document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = cream ? '#e3d9c2' : '#000000';
-  try { localStorage.setItem('pl.theme', cream ? 'cream' : 'dark'); } catch { /* chế độ riêng tư */ }
+const THEMES: { id: string; bg: string; key: string }[] = [
+  { id: 'dark', bg: '#000000', key: 'themeDark' },
+  { id: 'cream', bg: '#e3d9c2', key: 'themeCream' },
+  { id: 'blush', bg: '#f1d9de', key: 'themeBlush' },
+  { id: 'sage', bg: '#d8e3d2', key: 'themeSage' },
+  { id: 'midnight', bg: '#0a1224', key: 'themeMidnight' },
+];
+function applyTheme(id: string): void {
+  const th = THEMES.find((x) => x.id === id) ?? THEMES[0];
+  if (th.id === 'dark') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = th.id;
+  document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = th.bg;
+  try { localStorage.setItem('pl.theme', th.id); } catch { /* chế độ riêng tư */ }
 }
 $('btnTheme').addEventListener('click', () => {
-  const cream = document.documentElement.dataset.theme !== 'cream';
-  applyTheme(cream);
-  toast(t(cream ? 'themeCream' : 'themeDark'));
+  const cur = THEMES.findIndex((x) => x.id === (document.documentElement.dataset.theme ?? 'dark'));
+  const next = THEMES[(Math.max(cur, 0) + 1) % THEMES.length];
+  applyTheme(next.id);
+  toast(t(next.key));
 });
 $('btnLang').addEventListener('click', () => {
   setLang(getLang() === 'vi' ? 'en' : 'vi');

@@ -66,6 +66,67 @@
   color-scheme: light;
   scrollbar-color: #85775a transparent;
 }
+/* Giao diện hồng phấn */
+:root[data-theme='blush'] {
+  --ground: #f1d9de;
+  --surface: #ead0d6;
+  --raise: #dfbcc5;
+  --line: #b88e99;
+  --ink: #3a1f28;
+  --muted: #5c3a45;
+  --amber: #a8325a;
+  --amber-ink: #fff4f6;
+  --sel: #3a1f28;
+  --on-sel: #f6e4e8;
+  --head: #2c141c;
+  --card: #f8e8eb;
+  --card-ink: #3a1f28;
+  --card-muted: #5c3a45;
+  --tick: #a8808c;
+  --tick2: #5c3a45;
+  color-scheme: light;
+  scrollbar-color: #a8808c transparent;
+}
+/* Giao diện xanh lá nhạt */
+:root[data-theme='sage'] {
+  --ground: #d8e3d2;
+  --surface: #cddac6;
+  --raise: #bccbb4;
+  --line: #8fa386;
+  --ink: #1f2b1d;
+  --muted: #3b4c38;
+  --amber: #2f6a20;
+  --amber-ink: #f3f8ee;
+  --sel: #1f2b1d;
+  --on-sel: #e6efe0;
+  --head: #16210f;
+  --card: #e8f0e2;
+  --card-ink: #1f2b1d;
+  --card-muted: #3b4c38;
+  --tick: #7f9376;
+  --tick2: #3b4c38;
+  color-scheme: light;
+  scrollbar-color: #7f9376 transparent;
+}
+/* Giao diện xanh đêm */
+:root[data-theme='midnight'] {
+  --ground: #0a1224;
+  --surface: #101a30;
+  --raise: #1a2744;
+  --line: #26365a;
+  --ink: #e6ecf8;
+  --muted: #8e9bb8;
+  --amber: #f6b26b;
+  --amber-ink: #1a1206;
+  --sel: #dfe7f7;
+  --on-sel: #0c1426;
+  --head: #dfe7f7;
+  --card: #dfe7f7;
+  --card-ink: #0c1426;
+  --card-muted: #4a5877;
+  --tick: #3c4b6e;
+  --tick2: #8e9bb8;
+}
 #cam, #social {
   --ground: #000;
   --surface: #0c0c0c;
@@ -707,10 +768,10 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .ball { flex: none; align-self: center; margin-left: 4px; padding: 8px 12px; border-radius: 999px; background: #14110b; color: var(--amber); font-size: 13px; font-weight: 600; white-space: nowrap; }
 
 /* Giao diện kem: chữ/biểu tượng phụ đậm hơn, nút bị khoá vẫn còn nhìn thấy */
-:root[data-theme='cream'] .tool:disabled { opacity: 0.45; }
-:root[data-theme='cream'] .btn:disabled { opacity: 0.5; }
-:root[data-theme='cream'] .tab { color: #453f31; }
-:root[data-theme='cream'] .tab.active { color: var(--amber); }
+:root:is([data-theme='cream'], [data-theme='blush'], [data-theme='sage']) .tool:disabled { opacity: 0.45; }
+:root:is([data-theme='cream'], [data-theme='blush'], [data-theme='sage']) .btn:disabled { opacity: 0.5; }
+:root:is([data-theme='cream'], [data-theme='blush'], [data-theme='sage']) .tab { color: var(--muted); }
+:root:is([data-theme='cream'], [data-theme='blush'], [data-theme='sage']) .tab.active { color: var(--amber); }
 
 /* Hướng dẫn chỉ thẳng lên giao diện */
 #tour { position: fixed; inset: 0; z-index: 70; }

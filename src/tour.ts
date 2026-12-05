@@ -34,6 +34,14 @@ export function tourSeen(): boolean {
   }
 }
 
+export function markTourSeen(): void {
+  try {
+    localStorage.setItem(KEY, '1');
+  } catch {
+    /* bỏ qua */
+  }
+}
+
 function steps(t: (k: string) => string): Step[] {
   const S = (sel: string, key: string, extra: Partial<Step> = {}): Step => ({ sel, title: t(`tour.${key}`), body: t(`tour.${key}Body`), ...extra });
   return [

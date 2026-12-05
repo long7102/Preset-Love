@@ -15,7 +15,7 @@ import { extractLook } from './extract';
 import { FRAMES, FrameKind, TEXT_STYLES, TextStyle, drawBlend, drawFrame, formatDate, frameSpec, fxFontsReady, STYLE_FONT } from './fx';
 import { canisterSvg } from './film';
 import { isStandalone, showGuide } from './guide';
-import { startTour, tourSeen } from './tour';
+import { markTourSeen, startTour, tourSeen } from './tour';
 import { addRecent, clearRecent, listRecent } from './history';
 
 // ---------- Trạng thái ----------
@@ -487,8 +487,8 @@ function setSource(c: HTMLCanvasElement, record = true, keepBatch = false): void
   btnSave.disabled = false;
   layout();
   showTab(state.tab);
-  // Lần đầu có ảnh: tự chạy hướng dẫn chỉ thẳng lên giao diện
-  if (record && !tourSeen()) setTimeout(openTour, 900);
+  // Lần đầu có ảnh: hỏi nhẹ có muốn xem hướng dẫn không (chỉ hỏi một lần)
+  if (record && !tourSeen()) setTimeout(askTour, 700);
 }
 
 // ---------- Preset ----------
@@ -1411,6 +1411,38 @@ const collage = new Collage({
   },
 });
 $('btnCollage').addEventListener('click', () => collage.open());
+/** Hộp thoại nhỏ hỏi có muốn xem hướng dẫn không. Hỏi một lần duy nhất. */
+function askTour(): void {
+  if (document.getElementById('tourAsk') || document.getElementById('tour')) return;
+  markTourSeen();
+  const wrap = document.createElement('div');
+  wrap.id = 'tourAsk';
+  wrap.setAttribute('role', 'dialog');
+  wrap.setAttribute('aria-modal', 'true');
+  const card = document.createElement('div');
+  card.className = 'ask-card';
+  const h = document.createElement('p');
+  h.textContent = t('tour.ask');
+  const row = document.createElement('div');
+  row.className = 'ask-row';
+  const no = document.createElement('button');
+  no.className = 'btn';
+  no.textContent = t('tour.askNo');
+  const yes = document.createElement('button');
+  yes.className = 'btn primary';
+  yes.textContent = t('tour.askYes');
+  const close = (): void => wrap.remove();
+  no.addEventListener('click', close);
+  yes.addEventListener('click', () => {
+    close();
+    openTour();
+  });
+  row.append(no, yes);
+  card.append(h, row);
+  wrap.append(card);
+  document.body.append(wrap);
+  yes.focus();
+}
 /** Hướng dẫn chỉ thẳng lên giao diện chỉnh ảnh; chưa có ảnh thì nhắc mở ảnh trước. */
 function openTour(): void {
   if (document.getElementById('tour')) return;

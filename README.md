@@ -11,7 +11,7 @@
 - Lưu preset riêng, xuất/nhập preset (file JSON), nhập LUT `.cube`
 - Giữ nút ◐ để xem ảnh gốc, lưu ảnh JPEG ở độ phân giải gốc
 - Giao diện Tiếng Việt / English
-- Cài lên màn hình chính, dùng được khi không có mạng
+- Tạo lối tắt trên màn hình chính, dùng được khi không có mạng
 
 ## Chạy thử trên máy
 ```powershell

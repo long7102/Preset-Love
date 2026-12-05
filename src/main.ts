@@ -1477,6 +1477,10 @@ $('btnOpen').addEventListener('click', () => pickFiles('open'));
 $('btnMulti').addEventListener('click', () => pickFiles(state.loaded ? 'add' : 'open'));
 $('btnMultiHome').addEventListener('click', () => pickFiles('open'));
 $('btnChoose').addEventListener('click', () => pickFiles('open'));
+// Đã mở từ lối tắt ngoài màn hình chính rồi thì không nhắc tạo lối tắt nữa
+if (window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true) {
+  $('btnGuideHome').hidden = true;
+}
 $('btnHome').addEventListener('click', async () => {
   closeMenus();
   if (!state.loaded) return;
@@ -1831,25 +1835,29 @@ applyLang();
 {
   const splash = document.getElementById('splash');
   if (splash) {
-    let target = 0.4; // mã đã tải và chạy tới đây
-    let shown = 0.12;
+    let shown = 0.08;
     const put = (v: number): void => {
       shown = v;
-      splash.style.setProperty('--p', v.toFixed(3));
+      splash.style.setProperty('--p', v.toFixed(4));
     };
     put(shown);
+    let fontsOk = false;
+    let paintOk = false;
     const fonts = document.fonts?.ready ?? Promise.resolve();
-    void fonts.then(() => { target = Math.max(target, 0.75); });
-    requestAnimationFrame(() => requestAnimationFrame(() => { target = Math.max(target, 0.9); }));
-    const MIN = 2000;
+    void fonts.then(() => { fontsOk = true; });
+    requestAnimationFrame(() => requestAnimationFrame(() => { paintOk = true; }));
+    const MIN = 2200;
     let finished = false;
-    const tick = (): void => {
-      const elapsed = performance.now();
-      // chỉ được lên 100% khi đã đủ thời gian tối thiểu và các mốc thật đã xong
-      const cap = elapsed >= MIN && target >= 0.9 ? 1 : Math.min(target, 0.96);
-      const timeCap = Math.min(1, elapsed / MIN);
-      const goal = Math.min(cap, Math.max(0.12, timeCap));
-      put(shown + (goal - shown) * 0.12 + (goal > shown ? 0.002 : 0));
+    let last = performance.now();
+    const tick = (now: number): void => {
+      const dt = Math.min(34, now - last);
+      last = now;
+      // thanh chạy đều theo thời gian tới ~92%, chỉ chạm 100% khi đã đủ thời gian và các mốc thật đã xong
+      const x = Math.min(1, now / (MIN - 300));
+      const eased = 1 - Math.pow(1 - x, 2);
+      const goal = fontsOk && paintOk && now >= MIN ? 1 : Math.min(0.92, 0.08 + 0.84 * eased);
+      const speed = goal >= 1 ? 0.0007 : 0.0016; // phần trăm mỗi mili giây, không bao giờ giật nhảy
+      put(Math.min(goal, shown + Math.max(speed * dt, (goal - shown) * 0.06)));
       if (shown >= 0.995 && !finished) {
         finished = true;
         put(1);

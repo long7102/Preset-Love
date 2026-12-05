@@ -2133,6 +2133,7 @@ const THEMES: { id: string; bg: string; key: string }[] = [
   { id: 'dark', bg: '#000000', key: 'themeDark' },
   { id: 'cream', bg: '#e3d9c2', key: 'themeCream' },
   { id: 'clay', bg: '#f0eee6', key: 'themeClay' },
+  { id: 'azure', bg: '#f6f2e8', key: 'themeAzure' },
   { id: 'ember', bg: '#262624', key: 'themeEmber' },
   { id: 'midnight', bg: '#0a1224', key: 'themeMidnight' },
 ];

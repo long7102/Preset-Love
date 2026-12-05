@@ -283,6 +283,7 @@ const dict: Record<string, [string, string]> = {
   theme: ['Đổi màu giao diện', 'Change colour theme'],
   themeCream: ['Giao diện kem', 'Cream theme'],
   themeClay: ['Giao diện đất nung', 'Clay theme'],
+  themeAzure: ['Giao diện xanh kem', 'Blue & cream theme'],
   themeEmber: ['Giao diện than ấm', 'Ember theme'],
   themeMidnight: ['Giao diện xanh đêm', 'Midnight theme'],
   themeDark: ['Giao diện tối', 'Dark theme'],

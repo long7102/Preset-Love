@@ -87,6 +87,27 @@
   color-scheme: light;
   scrollbar-color: #a09a88 transparent;
 }
+/* Giao diện xanh kem: nền trắng kem, nhấn xanh dương */
+:root[data-theme='azure'] {
+  --ground: #f6f2e8;
+  --surface: #ede8dc;
+  --raise: #ddd7c7;
+  --line: #b5b0a0;
+  --ink: #1d2a44;
+  --muted: #4a5670;
+  --amber: #2b5fb0;
+  --amber-ink: #f7f9ff;
+  --sel: #1d2a44;
+  --on-sel: #f6f2e8;
+  --head: #14203a;
+  --card: #fcfaf4;
+  --card-ink: #1d2a44;
+  --card-muted: #4a5670;
+  --tick: #a3a08f;
+  --tick2: #4a5670;
+  color-scheme: light;
+  scrollbar-color: #a3a08f transparent;
+}
 /* Giao diện than ấm: nền than nâu, nhấn màu đất nung */
 :root[data-theme='ember'] {
   --ground: #262624;
@@ -766,10 +787,10 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .ball { flex: none; align-self: center; margin-left: 4px; padding: 8px 12px; border-radius: 999px; background: #14110b; color: var(--amber); font-size: 13px; font-weight: 600; white-space: nowrap; }
 
 /* Giao diện kem: chữ/biểu tượng phụ đậm hơn, nút bị khoá vẫn còn nhìn thấy */
-:root:is([data-theme='cream'], [data-theme='clay']) .tool:disabled { opacity: 0.45; }
-:root:is([data-theme='cream'], [data-theme='clay']) .btn:disabled { opacity: 0.5; }
-:root:is([data-theme='cream'], [data-theme='clay']) .tab { color: var(--muted); }
-:root:is([data-theme='cream'], [data-theme='clay']) .tab.active { color: var(--amber); }
+:root:is([data-theme='cream'], [data-theme='clay'], [data-theme='azure']) .tool:disabled { opacity: 0.45; }
+:root:is([data-theme='cream'], [data-theme='clay'], [data-theme='azure']) .btn:disabled { opacity: 0.5; }
+:root:is([data-theme='cream'], [data-theme='clay'], [data-theme='azure']) .tab { color: var(--muted); }
+:root:is([data-theme='cream'], [data-theme='clay'], [data-theme='azure']) .tab.active { color: var(--amber); }
 
 /* Hướng dẫn chỉ thẳng lên giao diện */
 #tour { position: fixed; inset: 0; z-index: 70; }

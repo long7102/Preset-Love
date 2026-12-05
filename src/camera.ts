@@ -68,9 +68,9 @@ interface BoothGeom { W: number; H: number; cw: number; ch: number; pos: (i: num
 
 /** Kích thước và vị trí các ô theo bố cục. Hàng cuối ít ô hơn thì căn giữa. */
 function boothGeom(n: number, layout: BoothLayout, ar: number, base: number): BoothGeom {
-  const cols = layout === 'strip' ? 1 : layout === 'row' ? n : 2;
+  const cols = layout === 'strip' ? 1 : layout === 'row' ? (n > 4 ? 3 : n) : 2;
   const rows = Math.ceil(n / cols);
-  const cap = cols === 1 ? 2000 : cols >= 3 ? (n === 3 ? 1300 : 1000) : ar > 0.9 ? 1700 : 1400;
+  const cap = cols === 1 ? 2000 : cols >= 3 ? (n <= 3 ? 1300 : 1000) : ar > 0.9 ? 1700 : 1400;
   const cw = Math.max(1, Math.min(cap, base));
   const ch = Math.round(cw / ar);
   const gap = Math.round(cw * 0.03);
@@ -231,7 +231,7 @@ export class Camera {
     });
     this.shotsBtn.addEventListener('click', () => {
       if (this.boothRun) return;
-      this.shots = this.shots === 4 ? 3 : 4;
+      this.shots = this.shots === 3 ? 4 : this.shots === 4 ? 6 : 3;
       this.updateTools();
     });
     this.timerBtn.addEventListener('click', () => {
@@ -850,11 +850,11 @@ export class Camera {
     delete this.shutter.dataset.rec;
   }
 
-  /** Ghép 4 ảnh có sẵn trong máy thành tấm photobooth (mỗi ảnh được cắt ngang 4:3). */
+  /** Ghép 3–6 ảnh có sẵn trong máy thành tấm photobooth (mỗi ảnh được cắt ngang 4:3). */
   private async boothFromFiles(files: File[]): Promise<void> {
     if (files.length < 3) { this.msg(this.hooks.t('boothNeed')); setTimeout(() => this.msg(''), 2500); return; }
     const frames: HTMLCanvasElement[] = [];
-    for (const f of files.slice(0, 4)) {
+    for (const f of files.slice(0, 6)) {
       try {
         const bmp = await createImageBitmap(f);
         const k = Math.min(1, 1800 / Math.max(bmp.width, bmp.height));
@@ -942,7 +942,6 @@ export class Camera {
       ctx.strokeRect(p.x + ctx.lineWidth / 2, p.y + ctx.lineWidth / 2, geom.cw - ctx.lineWidth, geom.ch - ctx.lineWidth);
       chips.forEach((b, key) => {
         b.classList.toggle('active', key === layout);
-        b.hidden = (key === 'grid' && n < 3) || (key === 'row' && n > 4);
       });
       zoom.value = String(Math.round(cells[sel].zoom * 100));
     };

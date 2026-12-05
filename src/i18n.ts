@@ -7,7 +7,7 @@ const dict: Record<string, [string, string]> = {
   resumeDel: ['Xoá ảnh đang chỉnh', 'Delete unfinished photo'],
   resumeDeleted: ['Đã xoá ảnh đang chỉnh', 'Unfinished photo deleted'],
   blurTitle: ['Làm mờ hậu cảnh', 'Background blur'],
-  blurHint: ['Kéo thanh Độ mờ, rồi chạm vào ảnh chỗ em muốn giữ nét, xung quanh sẽ mờ dần.', 'Raise Blur, then tap the photo where you want to stay sharp. The rest softens.'],
+  blurHint: ['Kéo thanh Độ mờ, rồi chạm vào ảnh chỗ em muốn giữ nét, xung quanh sẽ mờ dần. Muốn so với ảnh gốc thì đổi sang tab khác.', 'Raise Blur, then tap the photo where you want to stay sharp. The rest softens. To compare with the original, switch to another tab.'],
   blurAmt: ['Độ mờ', 'Blur'],
   blurSize: ['Vùng giữ nét', 'Sharp area'],
   updText: ['Có bản mới rồi em ơi', 'A new version is ready'],

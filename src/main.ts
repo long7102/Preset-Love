@@ -362,9 +362,11 @@ const batchEl = $('batch');
 const batch: HTMLCanvasElement[] = [];
 let batchIdx = 0;
 /** Bộ lọc riêng của từng ảnh trong nhóm (ảnh chưa chỉnh riêng thì dùng bộ lọc đang hiện). */
-interface Look { p: Params; id: string | null; k: number; shot: boolean; rg: RegionData[] }
+interface BlurFx { blur: number; bx: number; by: number; br: number }
+const BLUR_OFF: BlurFx = { blur: 0, bx: 0.5, by: 0.45, br: 0.28 };
+interface Look { p: Params; id: string | null; k: number; shot: boolean; rg: RegionData[]; bf?: BlurFx }
 const batchLook: (Look | undefined)[] = [];
-const lookNow = (): Look => ({ p: cloneParams(state.params), id: state.activePreset, k: state.intensity, shot: state.shot, rg: state.regions.map(stripRegion) });
+const lookNow = (): Look => ({ p: cloneParams(state.params), id: state.activePreset, k: state.intensity, shot: state.shot, rg: state.regions.map(stripRegion), bf: { blur: state.fx.blur, bx: state.fx.bx, by: state.fx.by, br: state.fx.br } });
 
 function renderBatch(): void {
   batchEl.textContent = '';
@@ -405,13 +407,14 @@ function switchBatch(i: number): void {
   const cur = lookNow();
   batchLook[batchIdx] = cur;
   // ảnh chưa mở lần nào: dùng bộ lọc hiện tại, vùng tự tô chỉ đúng cho ảnh gốc nên bỏ đi
-  const keep = batchLook[i] ?? { ...cur, rg: cur.rg.filter((r) => r.kind !== 'brush').map((r) => ({ ...r, strokes: [] })) };
+  const keep = batchLook[i] ?? { ...cur, rg: cur.rg.filter((r) => r.kind !== 'brush').map((r) => ({ ...r, strokes: [] })), bf: { ...BLUR_OFF } };
   batchIdx = i;
   setSource(batch[i], false, true);
   state.params = cloneParams(keep.p);
   state.activePreset = keep.id;
   state.intensity = keep.k;
   state.shot = keep.shot;
+  Object.assign(state.fx, keep.bf ?? BLUR_OFF);
   setRegions(keep.rg ?? []);
   histReset();
   showTab(state.tab);
@@ -523,7 +526,12 @@ async function runCrop(): Promise<void> {
   const res = await openCrop(base, info?.st ?? null, cropText());
   if (!res) return;
   if (res.canvas !== base) cropInfo.set(res.canvas, { base, st: res.st });
-  if (res.canvas !== curSrc) replaceSource(res.canvas);
+  if (res.canvas !== curSrc) {
+    replaceSource(res.canvas);
+    // vị trí giữ nét tính theo khung ảnh cũ, cắt xong thì đặt lại cho khỏi lệch
+    state.fx.bx = BLUR_OFF.bx; state.fx.by = BLUR_OFF.by;
+    schedule();
+  }
 }
 
 // ---------- Bản nháp: cất tấm đang sửa dở trong máy ----------
@@ -921,6 +929,7 @@ function showTab(id: string): void {
   builders[id]();
   updateOverlay();
   updateModes();
+  syncFocusTouch();
 }
 
 // Một hàng tham số cuộn ngang + một thước kẻ cho tham số đang chọn
@@ -1479,6 +1488,9 @@ function invertRegion(): void {
 // ---------- Làm mờ hậu cảnh ----------
 const focusRing = $('focusRing');
 let ringTimer = 0;
+function syncFocusTouch(): void {
+  view.classList.toggle('focusing', focusActive());
+}
 function focusActive(): boolean {
   return state.loaded && state.tab === 'local' && state.fx.blur > 0 && !paintActive() && !state.pickMode && !state.compare;
 }
@@ -1514,7 +1526,7 @@ function focusSection(): void {
   const fx = state.fx;
   bodyEl.append(h('div', 'subtitle', t('blurTitle')), h('p', 'hint', t('blurHint')));
   bodyEl.append(
-    slider({ label: t('blurAmt'), min: 0, max: 1, def: 0, get: () => fx.blur, set: (v) => { fx.blur = v; }, onInput: () => { if (fx.blur > 0) showFocusRing(); } }),
+    slider({ label: t('blurAmt'), min: 0, max: 1, def: 0, get: () => fx.blur, set: (v) => { fx.blur = v; }, onInput: () => { syncFocusTouch(); if (fx.blur > 0) showFocusRing(); } }),
     slider({ label: t('blurSize'), min: 0.08, max: 0.6, def: 0.28, get: () => fx.br, set: (v) => { fx.br = v; }, onInput: () => { if (fx.blur > 0) showFocusRing(); } }),
   );
 }
@@ -1766,7 +1778,8 @@ async function saveAll(): Promise<void> {
       const rs = (job.look.rg ?? []).map((d) => buildRegion(d, job.src));
       bgRenderer.setMask(packAll(rs, job.src));
       bgRenderer.setLocalAdj(adjArray(rs));
-      bgRenderer.setFocus(fx.bx, fx.by, fx.br, i === batchIdx ? fx.blur : 0);
+      const bf = job.look.bf ?? BLUR_OFF;
+      bgRenderer.setFocus(bf.bx, bf.by, bf.br, bf.blur);
       const blob = await composeExport({ r: bgRenderer, p: job.look.p, lutAmt: 0, stamp: stampMode(job.look.id), fx, stampDate });
       files.push(new File([blob], `preset-love-${stamp}-${i + 1}.jpg`, { type: 'image/jpeg' }));
     }

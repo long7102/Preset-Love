@@ -14,6 +14,7 @@ export interface DraftMeta {
   stampDate: string;
   shot: boolean;
   crop: unknown;
+  regions?: unknown;
 }
 
 function open(): Promise<IDBDatabase> {

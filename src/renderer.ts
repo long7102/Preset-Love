@@ -18,6 +18,9 @@ out vec4 outColor;
 
 uniform sampler2D uTex;
 uniform sampler2D uLut;
+uniform sampler2D uMask;
+uniform bool uLocOn;
+uniform vec4 uLoc[4];
 uniform bool uBypass;
 uniform float uSplit;
 uniform float uExposure, uContrast, uHighlights, uShadows, uFade;
@@ -113,6 +116,24 @@ void main() {
   if (uBypass || vUv.x < uSplit) { outColor = vec4(src, 1.0); return; }
   vec3 c = src;
 
+  // Chỉnh riêng từng vùng (mặt nạ nằm trong 4 kênh màu): sáng, tương phản, đậm màu, ấm/lạnh
+  if (uLocOn) {
+    vec4 m = texture(uMask, uCrop.xy + vUv * uCrop.zw);
+    for (int i = 0; i < 4; i++) {
+      float w = m[i];
+      if (w > 0.002) {
+        vec4 a = uLoc[i];
+        vec3 e = c * exp2(a.x * 1.5);
+        e.r *= 1.0 + a.w * 0.22;
+        e.b *= 1.0 - a.w * 0.22;
+        e = clamp(e, 0.0, 1.0);
+        e = clamp((e - 0.5) * (1.0 + a.y * 0.8) + 0.5, 0.0, 1.0);
+        e = mix(vec3(luma(e)), e, clamp(1.0 + a.z, 0.0, 3.0));
+        c = mix(c, clamp(e, 0.0, 1.0), w);
+      }
+    }
+  }
+
   // Ánh sáng
   c *= exp2(uExposure * 1.5);
   c.r *= 1.0 + uTemp * 0.22;
@@ -161,7 +182,7 @@ void main() {
 }`;
 
 const UNIFORMS = [
-  'uTex', 'uLut', 'uBypass', 'uSplit', 'uExposure', 'uContrast', 'uHighlights', 'uShadows', 'uFade',
+  'uTex', 'uLut', 'uMask', 'uLocOn', 'uLoc', 'uBypass', 'uSplit', 'uExposure', 'uContrast', 'uHighlights', 'uShadows', 'uFade',
   'uTemp', 'uTint', 'uSat', 'uVib', 'uMono', 'uSAmt', 'uHAmt', 'uBal', 'uVig', 'uGrain',
   'uLutAmt', 'uLutN', 'uAspect', 'uCrop', 'uSCol', 'uHCol', 'uHsl',
 ];
@@ -188,6 +209,9 @@ export class Renderer {
   private tex: WebGLTexture;
   private lutTex: WebGLTexture;
   private lutN = 0;
+  private maskTex: WebGLTexture;
+  private maskOn = false;
+  private loc16 = new Float32Array(16);
   private last: { p: Params; o: DrawOpts } | null = null;
   imgW = 0;
   imgH = 0;
@@ -215,6 +239,9 @@ export class Renderer {
 
     this.tex = gl.createTexture()!;
     this.lutTex = gl.createTexture()!;
+    this.maskTex = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, this.maskTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
     // LUT giả 1x1 để sampler luôn hợp lệ
     gl.bindTexture(gl.TEXTURE_2D, this.lutTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
@@ -281,6 +308,26 @@ export class Renderer {
     this.lutN = lut.size;
   }
 
+  /** Mặt nạ các vùng chỉnh riêng (4 kênh RGBA, mỗi kênh một vùng). null = tắt. */
+  setMask(m: { w: number; h: number; data: Uint8Array } | null): void {
+    const gl = this.gl;
+    this.maskOn = !!m;
+    if (!m) return;
+    gl.bindTexture(gl.TEXTURE_2D, this.maskTex);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, m.w, m.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, m.data);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  }
+
+  /** 16 số: với mỗi vùng [sáng, tương phản, đậm màu, ấm/lạnh]. */
+  setLocalAdj(a: number[]): void {
+    this.loc16.set(a.slice(0, 16));
+  }
+
   resize(w: number, h: number): void {
     if (this.canvas.width !== w) this.canvas.width = w;
     if (this.canvas.height !== h) this.canvas.height = h;
@@ -305,6 +352,11 @@ export class Renderer {
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, this.lutTex);
     gl.uniform1i(L.uLut, 1);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, this.maskTex);
+    gl.uniform1i(L.uMask, 2);
+    gl.uniform1i(L.uLocOn, this.maskOn ? 1 : 0);
+    gl.uniform4fv(L.uLoc, this.loc16);
 
     gl.uniform1i(L.uBypass, o.bypass ? 1 : 0);
     gl.uniform1f(L.uSplit, o.split ?? 0);

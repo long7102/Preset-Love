@@ -17,11 +17,28 @@
   </head>
   <body>
     <div id="splash" aria-hidden="true">
-      <svg class="sp-mark" viewBox="0 0 48 48" fill="none" stroke-linecap="round" stroke-linejoin="round">
-        <rect class="sp-frame" x="5" y="5" width="38" height="38" rx="9" pathLength="1" />
-        <path class="sp-heart" pathLength="1" d="M24 34s-9-5.6-9-12.2A5.2 5.2 0 0 1 24 18.6a5.2 5.2 0 0 1 9 3.2C33 28.4 24 34 24 34z" />
-      </svg>
+      <div class="sp-stage">
+        <svg class="sp-star s1" viewBox="0 0 20 20"><path d="M10 0c.8 5.6 3.4 8.2 10 10-6.6 1.8-9.2 4.4-10 10-.8-5.6-3.4-8.2-10-10C6.6 8.2 9.2 5.6 10 0z" /></svg>
+        <svg class="sp-star s2" viewBox="0 0 20 20"><path d="M10 0c.8 5.6 3.4 8.2 10 10-6.6 1.8-9.2 4.4-10 10-.8-5.6-3.4-8.2-10-10C6.6 8.2 9.2 5.6 10 0z" /></svg>
+        <svg class="sp-star s3" viewBox="0 0 20 20"><path d="M10 0c.8 5.6 3.4 8.2 10 10-6.6 1.8-9.2 4.4-10 10-.8-5.6-3.4-8.2-10-10C6.6 8.2 9.2 5.6 10 0z" /></svg>
+        <svg class="sp-mini m1" viewBox="0 0 100 100"><path d="M50 88C20 66 8 46 8 30 8 16 19 8 31 8c9 0 16 5 19 12 3-7 10-12 19-12 12 0 23 8 23 22 0 16-12 36-42 58z" /></svg>
+        <svg class="sp-mini m2" viewBox="0 0 100 100"><path d="M50 88C20 66 8 46 8 30 8 16 19 8 31 8c9 0 16 5 19 12 3-7 10-12 19-12 12 0 23 8 23 22 0 16-12 36-42 58z" /></svg>
+        <div class="sp-hop">
+          <svg class="sp-heart" viewBox="0 0 100 100">
+            <path class="body" d="M50 90C19 67 6 46 6 30 6 15 18 6 31 6c9 0 16 5 19 12 3-7 10-12 19-12 13 0 25 9 25 24 0 16-13 37-44 60z" />
+            <path class="shine" d="M20 26c0-6 4-11 10-12" />
+            <g class="eyes"><ellipse cx="36" cy="40" rx="5.5" ry="6.5" /><ellipse cx="64" cy="40" rx="5.5" ry="6.5" /><circle cx="38" cy="37.5" r="1.8" /><circle cx="66" cy="37.5" r="1.8" /></g>
+            <ellipse class="blush" cx="24" cy="52" rx="7" ry="4.5" /><ellipse class="blush" cx="76" cy="52" rx="7" ry="4.5" />
+            <path class="mouth" d="M42 52q8 9 16 0" />
+          </svg>
+        </div>
+        <i class="sp-shadow"></i>
+      </div>
       <span class="sp-name">Preset Love</span>
+      <div class="sp-load">
+        <div class="sp-track"><i class="sp-fill"><svg class="sp-rider" viewBox="0 0 100 100"><path d="M50 90C19 67 6 46 6 30 6 15 18 6 31 6c9 0 16 5 19 12 3-7 10-12 19-12 13 0 25 9 25 24 0 16-13 37-44 60z" /></svg></i></div>
+        <span class="sp-say" id="spSay"></span><b class="sp-pct" id="spPct">0%</b>
+      </div>
     </div>
     <div id="app">
       <header class="top">

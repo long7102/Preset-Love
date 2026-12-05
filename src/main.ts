@@ -1656,15 +1656,47 @@ applyLang();
 
 
 
-// Màn hình chờ: giữ đủ lâu để hoạt ảnh vẽ xong (tối thiểu ~1,5 giây kể từ lúc mở), rồi mờ dần
+// Màn hình chờ: thanh tiến độ chạy theo các mốc tải thật (mã chạy xong, phông chữ, khung hình đầu tiên),
+// giữ tối thiểu ~2 giây kể từ lúc mở để em kịp thấy trái tim nhảy, rồi mờ dần.
 {
   const splash = document.getElementById('splash');
   if (splash) {
-    const wait = Math.max(0, 1500 - performance.now());
-    void Promise.all([document.fonts?.ready, new Promise((r) => setTimeout(r, wait))]).then(() => {
-      splash.classList.add('out');
-      setTimeout(() => splash.remove(), 450);
-    });
+    const pct = document.getElementById('spPct')!;
+    const say = document.getElementById('spSay')!;
+    const lines = t('splashSay').split('|');
+    let target = 0.4; // mã đã tải và chạy tới đây
+    let shown = 0.12;
+    const put = (v: number): void => {
+      shown = v;
+      splash.style.setProperty('--p', v.toFixed(3));
+      pct.textContent = `${Math.round(v * 100)}%`;
+      say.textContent = lines[Math.min(lines.length - 1, Math.floor(v * lines.length))] ?? '';
+    };
+    put(shown);
+    const fonts = document.fonts?.ready ?? Promise.resolve();
+    void fonts.then(() => { target = Math.max(target, 0.75); });
+    requestAnimationFrame(() => requestAnimationFrame(() => { target = Math.max(target, 0.9); }));
+    const MIN = 2000;
+    let finished = false;
+    const tick = (): void => {
+      const elapsed = performance.now();
+      // chỉ được lên 100% khi đã đủ thời gian tối thiểu và các mốc thật đã xong
+      const cap = elapsed >= MIN && target >= 0.9 ? 1 : Math.min(target, 0.96);
+      const timeCap = Math.min(1, elapsed / MIN);
+      const goal = Math.min(cap, Math.max(0.12, timeCap));
+      put(shown + (goal - shown) * 0.12 + (goal > shown ? 0.002 : 0));
+      if (shown >= 0.995 && !finished) {
+        finished = true;
+        put(1);
+        setTimeout(() => {
+          splash.classList.add('out');
+          setTimeout(() => splash.remove(), 450);
+        }, 350);
+        return;
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
   }
 }
 

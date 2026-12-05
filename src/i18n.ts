@@ -276,6 +276,7 @@ const dict: Record<string, [string, string]> = {
   addMore: ['Thêm ảnh', 'Add photos'],
   batchHint: ['Em đang chỉnh {n} ảnh. Mỗi tấm chỉnh riêng được, bấm "Dùng cho tất cả" để cả nhóm cùng một màu. Muốn lưu hết thì bấm Lưu → Lưu tất cả.', 'Editing {n} photos. Each can have its own look; tap "Use for all" to share one. Save → Save all.'],
   batchFull: ['Một lần được tối đa 12 ảnh thôi em', 'Up to 12 photos at once'],
+  splashSay: ['Đang pha màu cho em…|Đang lau ống kính…|Đang gói quà…|Xong rồi nè!', 'Mixing your colours…|Polishing the lens…|Wrapping your gift…|All set!'],
   dlgOk: ['Đồng ý', 'OK'],
   dlgCancel: ['Huỷ', 'Cancel'],
   dlgDelete: ['Xoá', 'Delete'],

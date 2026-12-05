@@ -929,7 +929,6 @@ function showTab(id: string): void {
   builders[id]();
   updateOverlay();
   updateModes();
-  syncFocusTouch();
 }
 
 // Một hàng tham số cuộn ngang + một thước kẻ cho tham số đang chọn
@@ -1442,6 +1441,7 @@ const paintActive = (): boolean => state.loaded && state.tab === 'local' && stat
 function updateModes(): void {
   view.classList.toggle('painting', paintActive());
   if (!paintActive()) brushRing.hidden = true;
+  syncFocusTouch();
 }
 
 const DEFAULT_ADJ: Record<RegionKind, [number, number, number, number, number]> = {
@@ -2034,6 +2034,7 @@ function setCompare(on: boolean): void {
   btnCompare.classList.toggle('on', on);
   splitEl.hidden = !on;
   splitEl.style.setProperty('--x', String(state.split));
+  syncFocusTouch();
   schedule();
 }
 btnCompare.addEventListener('click', () => setCompare(!state.compare));
@@ -2079,6 +2080,7 @@ btnPick.addEventListener('click', () => {
   state.pickMode = !state.pickMode;
   btnPick.classList.toggle('on', state.pickMode);
   view.classList.toggle('picking', state.pickMode);
+  syncFocusTouch();
   if (state.pickMode) toast(t('pickOn'), 3500);
   else hideLoupe();
 });

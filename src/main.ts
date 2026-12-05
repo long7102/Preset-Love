@@ -19,6 +19,7 @@ import { markTourSeen, startTour, tourSeen } from './tour';
 import { askConfirm, askText } from './dialog';
 import { addRecent, clearRecent, listRecent } from './history';
 import { openViewer } from './viewer';
+import { colorName } from './colorname';
 import { openCrop, renderCrop, isIdentity, type CropState } from './crop';
 import { loadDraft, loadDraftMeta, saveDraftImage, saveDraftMeta, type DraftMeta } from './draft';
 
@@ -1680,7 +1681,7 @@ function finishPick(): void {
   state.pickMode = false;
   btnPick.classList.remove('on');
   view.classList.remove('picking');
-  toast(hex.toUpperCase(), 2400, hex);
+  toast(`${colorName(hex, getLang() === 'vi')} ${hex.toUpperCase()}`, 2600, hex);
   showTab('tone');
 }
 view.addEventListener('pointerdown', (e) => {

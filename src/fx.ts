@@ -22,12 +22,14 @@ export interface FrameSpec {
   ink: string;
   /** bo góc của ảnh bên trong khung */
   rad: number;
+  /** bo góc mép ngoài của khung (0 = vuông). Bo đồng tâm với ảnh để viền đều, không nhọn ở góc. */
+  outer: number;
 }
 
 export function frameSpec(kind: FrameKind, w: number, h: number): FrameSpec {
   const u = Math.min(w, h);
   const s = (l: number, t: number, r: number, b: number, color: string, ink = '#2b2722', rad = 0): FrameSpec => ({
-    kind, l: l * u, t: t * u, r: r * u, b: b * u, color, ink, rad: rad * u,
+    kind, l: l * u, t: t * u, r: r * u, b: b * u, color, ink, rad: rad * u, outer: rad ? (rad + Math.min(l, t, r)) * u : 0,
   });
   switch (kind) {
     case 'white': return s(0.045, 0.045, 0.045, 0.045, '#fbfaf6');
@@ -172,7 +174,8 @@ export function drawFrame(ctx: CanvasRenderingContext2D, spec: FrameSpec, w: num
   if (spec.kind !== 'none') {
     // phần khung = hình lớn trừ đi ô ảnh (có thể bo góc)
     ctx.beginPath();
-    ctx.rect(0, 0, W, H);
+    if (spec.outer) roundRectPath(ctx, 0, 0, W, H, spec.outer);
+    else ctx.rect(0, 0, W, H);
     roundRectPath(ctx, spec.l, spec.t, w, h, spec.rad);
     ctx.fillStyle = spec.color;
     ctx.fill('evenodd');

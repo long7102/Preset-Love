@@ -1445,6 +1445,11 @@ async function composeExport(ctx: ExportCtx): Promise<Blob> {
   cv.height = Math.round(Ht * k);
   const ctx2 = cv.getContext('2d')!;
   ctx2.scale(k, k);
+  if (spec.outer) {
+    // JPEG không có nền trong suốt: góc ngoài bo tròn được tô trắng thay vì đen
+    ctx2.fillStyle = '#fff';
+    ctx2.fillRect(0, 0, Wt, Ht);
+  }
   ctx2.drawImage(bmp, spec.l, spec.t);
   bmp.close();
   if (hasBlend) {

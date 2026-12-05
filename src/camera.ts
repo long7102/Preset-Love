@@ -62,6 +62,62 @@ function sharpen(cv: HTMLCanvasElement, amount = 0.45): void {
   ctx.putImageData(new ImageData(d, w, h), 0, 0);
 }
 
+type BoothLayout = 'strip' | 'grid' | 'row';
+interface BoothCell { src: HTMLCanvasElement; zoom: number; ox: number; oy: number }
+interface BoothGeom { W: number; H: number; cw: number; ch: number; pos: (i: number) => { x: number; y: number } }
+
+/** Kích thước và vị trí các ô theo bố cục. Hàng cuối ít ô hơn thì căn giữa. */
+function boothGeom(n: number, layout: BoothLayout, ar: number, base: number): BoothGeom {
+  const cols = layout === 'strip' ? 1 : layout === 'row' ? n : 2;
+  const rows = Math.ceil(n / cols);
+  const cap = cols === 1 ? 2000 : cols >= 3 ? (n === 3 ? 1300 : 1000) : ar > 0.9 ? 1700 : 1400;
+  const cw = Math.max(1, Math.min(cap, base));
+  const ch = Math.round(cw / ar);
+  const gap = Math.round(cw * 0.03);
+  return {
+    W: cols * cw + (cols - 1) * gap,
+    H: rows * ch + (rows - 1) * gap,
+    cw,
+    ch,
+    pos: (i) => {
+      const r = Math.floor(i / cols);
+      const inRow = Math.min(cols, n - r * cols);
+      const shift = ((cols - inRow) * (cw + gap)) / 2;
+      return { x: shift + (i % cols) * (cw + gap), y: r * (ch + gap) };
+    },
+  };
+}
+
+/** Ảnh phủ kín ô; phóng to thì có chỗ để dời. Giữ độ dời trong giới hạn để không hở mép. */
+function cellRect(c: BoothCell, g: BoothGeom): { dx: number; dy: number; dw: number; dh: number; sx: number; sy: number } {
+  const s = Math.max(g.cw / c.src.width, g.ch / c.src.height) * c.zoom;
+  const dw = c.src.width * s;
+  const dh = c.src.height * s;
+  const sx = (dw - g.cw) / 2;
+  const sy = (dh - g.ch) / 2;
+  return { dx: (g.cw - dw) / 2, dy: (g.ch - dh) / 2, dw, dh, sx, sy };
+}
+function clampCell(c: BoothCell, g: BoothGeom): void {
+  const r = cellRect(c, g);
+  c.ox = r.sx > 0 ? Math.max(-r.sx / g.cw, Math.min(r.sx / g.cw, c.ox)) : 0;
+  c.oy = r.sy > 0 ? Math.max(-r.sy / g.ch, Math.min(r.sy / g.ch, c.oy)) : 0;
+}
+function drawBooth(ctx: CanvasRenderingContext2D, cells: BoothCell[], g: BoothGeom): void {
+  ctx.fillStyle = '#f3efe4';
+  ctx.fillRect(0, 0, g.W, g.H);
+  cells.forEach((c, i) => {
+    clampCell(c, g);
+    const p = g.pos(i);
+    const r = cellRect(c, g);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(p.x, p.y, g.cw, g.ch);
+    ctx.clip();
+    ctx.drawImage(c.src, p.x + r.dx + c.ox * g.cw, p.y + r.dy + c.oy * g.ch, r.dw, r.dh);
+    ctx.restore();
+  });
+}
+
 export class Camera {
   private root = $<HTMLElement>('cam');
   private canvas = $<HTMLCanvasElement>('camView');
@@ -779,7 +835,8 @@ export class Camera {
     const params = this.effParams();
     const id = this.presetId;
     const strip = await this.composeStrip(frames);
-    if (run !== this.boothId || !strip) return;
+    if (run !== this.boothId) return;
+    if (!strip) { this.cancelBooth(); return; }
     this.close();
     this.hooks.onCapture(strip, params, id, false, true);
   }
@@ -802,17 +859,15 @@ export class Camera {
         const bmp = await createImageBitmap(f);
         const k = Math.min(1, 1800 / Math.max(bmp.width, bmp.height));
         const c = document.createElement('canvas');
-        const ar = BOOTH_RATIOS[this.boothIdx].value;
-        let sw = bmp.width, sh = bmp.width / ar;
-        if (sh > bmp.height) { sh = bmp.height; sw = bmp.height * ar; }
-        c.width = Math.round(sw * k);
-        c.height = Math.round(sh * k);
-        c.getContext('2d')!.drawImage(bmp, (bmp.width - sw) / 2, (bmp.height - sh) / 2, sw, sh, 0, 0, c.width, c.height);
+        // giữ nguyên cả bức ảnh: ô sẽ phủ kín và em kéo để chọn phần cần lấy
+        c.width = Math.round(bmp.width * k);
+        c.height = Math.round(bmp.height * k);
+        c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
         bmp.close();
         frames.push(c);
       } catch { this.msg(this.hooks.t('boothNeed')); return; }
     }
-    const strip = await this.composeStrip(frames);
+    const strip = await this.composeStrip(frames, BOOTH_RATIOS[this.boothIdx].value);
     if (!strip) return;
     const params = this.effParams();
     const id = this.presetId;
@@ -820,29 +875,135 @@ export class Camera {
     this.hooks.onCapture(strip, params, id, false, true);
   }
 
-  /** Ghép 3–4 ảnh thành một tấm duy nhất, chỉ có ảnh và khe mảnh. Khung và chữ do người dùng chọn sau trong phần chỉnh ảnh. */
-  private async composeStrip(frames: HTMLCanvasElement[]): Promise<HTMLCanvasElement | null> {
-    if (!frames.length) return null;
-    const ar = frames[0].width / frames[0].height;
+  /** Ghép 3–4 ảnh thành một tấm duy nhất. Mở màn chỉnh: đổi bố cục, kéo ảnh trong ô, phóng to. Trả null nếu quay lại. */
+  private composeStrip(frames: HTMLCanvasElement[], ar = frames[0] ? frames[0].width / frames[0].height : 1): Promise<HTMLCanvasElement | null> {
+    if (!frames.length) return Promise.resolve(null);
+    const t = this.hooks.t;
     const n = frames.length;
-    // ảnh ngang xếp dọc; ảnh vuông/dọc: 4 ảnh lưới 2×2, 3 ảnh một hàng
-    const cols = ar > 1.1 ? 1 : n === 3 ? 3 : 2;
-    const cw = Math.min(frames[0].width, cols === 1 ? 2000 : cols === 3 ? 1300 : ar > 0.9 ? 1700 : 1400);
-    const ch = Math.round(cw / ar);
-    const gap = Math.round(cw * 0.03);
-    const rows = Math.ceil(n / cols);
-    const out = document.createElement('canvas');
-    out.width = cols * cw + (cols - 1) * gap;
-    out.height = rows * ch + (rows - 1) * gap;
-    const ctx = out.getContext('2d')!;
-    ctx.fillStyle = '#f3efe4';
-    ctx.fillRect(0, 0, out.width, out.height);
-    frames.forEach((f, i) => {
-      const x = (i % cols) * (cw + gap);
-      const y = Math.floor(i / cols) * (ch + gap);
-      ctx.drawImage(f, 0, 0, f.width, f.height, x, y, cw, ch);
+    const base = Math.round(Math.min(frames[0].width, frames[0].height * ar));
+    let layout: BoothLayout = ar > 1.1 ? 'strip' : n === 3 ? 'row' : 'grid';
+    const cells: BoothCell[] = frames.map((src) => ({ src, zoom: 1, ox: 0, oy: 0 }));
+    let sel = 0;
+
+    const ov = document.createElement('div');
+    ov.id = 'boothEdit';
+    const hint = document.createElement('p');
+    hint.className = 'be-hint';
+    hint.textContent = t('editHint');
+    const stage = document.createElement('div');
+    stage.className = 'be-stage';
+    const cv = document.createElement('canvas');
+    stage.append(cv);
+    const layRow = document.createElement('div');
+    layRow.className = 'be-row';
+    const chips = new Map<BoothLayout, HTMLButtonElement>();
+    const opts: [BoothLayout, string][] = [['strip', 'layStrip'], ['grid', 'layGrid'], ['row', 'layRow']];
+    for (const [k, key] of opts) {
+      const b = document.createElement('button');
+      b.className = 'chip';
+      b.textContent = t(key);
+      b.addEventListener('click', () => { layout = k; paint(); });
+      chips.set(k, b);
+      layRow.append(b);
+    }
+    const zoomWrap = document.createElement('div');
+    zoomWrap.className = 'be-zoom';
+    const zoom = document.createElement('input');
+    zoom.type = 'range';
+    zoom.min = '100';
+    zoom.max = '300';
+    zoom.value = '100';
+    zoom.setAttribute('aria-label', t('editZoom'));
+    zoomWrap.append(zoom);
+    const actions = document.createElement('div');
+    actions.className = 'be-actions';
+    const back = document.createElement('button');
+    back.className = 'btn';
+    back.textContent = t('editBack');
+    const done = document.createElement('button');
+    done.className = 'btn primary';
+    done.textContent = t('editDone');
+    actions.append(back, done);
+    ov.append(hint, stage, layRow, zoomWrap, actions);
+    this.root.append(ov);
+
+    let geom = boothGeom(n, layout, ar, base);
+    const paint = (): void => {
+      geom = boothGeom(n, layout, ar, base);
+      const k = Math.min(1, 1100 / Math.max(geom.W, geom.H));
+      cv.width = Math.max(1, Math.round(geom.W * k));
+      cv.height = Math.max(1, Math.round(geom.H * k));
+      const ctx = cv.getContext('2d')!;
+      ctx.scale(k, k);
+      drawBooth(ctx, cells, geom);
+      const p = geom.pos(sel);
+      ctx.strokeStyle = '#e0a030';
+      ctx.lineWidth = Math.max(3, geom.cw * 0.012);
+      ctx.strokeRect(p.x + ctx.lineWidth / 2, p.y + ctx.lineWidth / 2, geom.cw - ctx.lineWidth, geom.ch - ctx.lineWidth);
+      chips.forEach((b, key) => {
+        b.classList.toggle('active', key === layout);
+        b.hidden = (key === 'grid' && n < 3) || (key === 'row' && n > 4);
+      });
+      zoom.value = String(Math.round(cells[sel].zoom * 100));
+    };
+
+    // Kéo để dời ảnh trong ô đang chạm
+    let drag: { id: number; x: number; y: number } | null = null;
+    const cellAt = (e: PointerEvent): number => {
+      const r = cv.getBoundingClientRect();
+      const px = ((e.clientX - r.left) / r.width) * geom.W;
+      const py = ((e.clientY - r.top) / r.height) * geom.H;
+      for (let i = 0; i < n; i++) {
+        const p = geom.pos(i);
+        if (px >= p.x && px <= p.x + geom.cw && py >= p.y && py <= p.y + geom.ch) return i;
+      }
+      return -1;
+    };
+    cv.addEventListener('pointerdown', (e) => {
+      const i = cellAt(e);
+      if (i < 0) return;
+      sel = i;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      cv.setPointerCapture(e.pointerId);
+      paint();
     });
-    return out;
+    cv.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const r = cv.getBoundingClientRect();
+      const c = cells[sel];
+      c.ox += (e.clientX - drag.x) / ((r.width * geom.cw) / geom.W);
+      c.oy += (e.clientY - drag.y) / ((r.height * geom.ch) / geom.H);
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      clampCell(c, geom);
+      paint();
+    });
+    const end = (e: PointerEvent): void => { if (drag && e.pointerId === drag.id) drag = null; };
+    cv.addEventListener('pointerup', end);
+    cv.addEventListener('pointercancel', end);
+    zoom.addEventListener('input', () => {
+      const c = cells[sel];
+      c.zoom = Number(zoom.value) / 100;
+      clampCell(c, geom);
+      paint();
+    });
+    paint();
+
+    return new Promise((resolve) => {
+      const finish = (ok: boolean): void => {
+        let out: HTMLCanvasElement | null = null;
+        if (ok) {
+          out = document.createElement('canvas');
+          out.width = geom.W;
+          out.height = geom.H;
+          drawBooth(out.getContext('2d')!, cells, geom);
+        }
+        ov.remove();
+        resolve(out);
+      };
+      done.addEventListener('click', () => finish(true));
+      back.addEventListener('click', () => finish(false));
+    });
   }
 
   private choose(id: string | null): void {

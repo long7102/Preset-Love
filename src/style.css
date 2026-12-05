@@ -237,7 +237,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
 .tabs {
   flex: none;
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--line); /* taste-skill-ignore */
 }
@@ -597,6 +598,21 @@ input.color::-moz-color-swatch { border: 0; border-radius: 8px; }
 .cam-booth-row { display: flex; justify-content: center; gap: 8px; }
 .cam-booth-row[hidden] { display: none; }
 .cam-booth-row .cam-pick { margin: 4px 0 0; }
+/* Chỉnh dải photobooth: bố cục, kéo ảnh trong ô, phóng to */
+#boothEdit { position: absolute; inset: 0; z-index: 30; background: #0b0b0b; display: flex; flex-direction: column; gap: 10px; padding: calc(12px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom)); }
+#boothEdit .be-hint { margin: 0; text-align: center; font-size: 13px; color: var(--muted); }
+#boothEdit .be-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+#boothEdit canvas { max-width: 100%; max-height: 100%; touch-action: none; border-radius: 4px; }
+#boothEdit .be-row { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+#boothEdit .chip { min-height: 40px; }
+#boothEdit .be-zoom { width: 100%; }
+#boothEdit .be-zoom input { width: 100%; height: 32px; margin: 0; background: none; }
+#boothEdit .be-zoom input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.4); }
+#boothEdit .be-zoom input::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.4); }
+#boothEdit .be-zoom input::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -10px; border-radius: 50%; background: var(--amber); border: 0; }
+#boothEdit .be-zoom input::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: var(--amber); border: 0; }
+#boothEdit .be-actions { display: flex; gap: 10px; }
+#boothEdit .be-actions .btn { flex: 1; }
 .cam-modes { display: flex; justify-content: center; gap: 22px; padding: 10px 0 2px; }
 .cam-modes button { font-size: 13px; letter-spacing: 0.04em; color: var(--muted); padding: 4px 6px; }
 .cam-modes button.on { color: var(--amber); font-weight: 600; }

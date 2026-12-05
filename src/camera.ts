@@ -30,12 +30,6 @@ const RATIOS: { label: string; value: number | null }[] = [
   { label: '4:3', value: 3 / 4 },
   { label: '16:9', value: 9 / 16 },
 ];
-// Photobooth: mỗi tấm là ảnh ngang, vuông hoặc dọc 3:4; ngang thì xếp dải dọc, vuông/dọc thì xếp lưới 2×2
-const BOOTH_RATIOS = [
-  { label: '4:3', value: 4 / 3 },
-  { label: '1:1', value: 1 },
-  { label: '3:4', value: 3 / 4 },
-];
 const TIMERS = [0, 3, 10];
 const MAX_ZOOM = 5;
 
@@ -63,6 +57,13 @@ function sharpen(cv: HTMLCanvasElement, amount = 0.45): void {
 }
 
 type BoothLayout = 'strip' | 'grid' | 'row';
+interface BoothOpt { label: string; ratio: number; layout: BoothLayout }
+/** Tỉ lệ ô đi cùng bố cục: dải dọc thì ảnh ngang 4:3, lưới thì ảnh đứng 3:4 (hoặc vuông với 6 ảnh), để không cắt mất mặt. */
+function boothOpts(n: number): BoothOpt[] {
+  if (n >= 5) return [{ label: '1:1', ratio: 1, layout: 'grid' }, { label: '3:4', ratio: 3 / 4, layout: 'grid' }];
+  if (n === 4) return [{ label: '4:3', ratio: 4 / 3, layout: 'strip' }, { label: '3:4', ratio: 3 / 4, layout: 'grid' }];
+  return [{ label: '4:3', ratio: 4 / 3, layout: 'strip' }, { label: '3:4', ratio: 3 / 4, layout: 'row' }];
+}
 interface BoothCell { src: HTMLCanvasElement; zoom: number; ox: number; oy: number }
 interface BoothGeom { W: number; H: number; cw: number; ch: number; pos: (i: number) => { x: number; y: number } }
 
@@ -225,13 +226,14 @@ export class Camera {
     this.shutter.addEventListener('click', () => this.onShutter());
     this.ratioBtn.addEventListener('click', () => {
       if (this.rec || this.boothRun) return;
-      if (this.booth) this.boothIdx = (this.boothIdx + 1) % BOOTH_RATIOS.length;
+      if (this.booth) this.boothIdx = (this.boothIdx + 1) % boothOpts(this.shots).length;
       else this.ratioIdx = (this.ratioIdx + 1) % RATIOS.length;
       this.updateTools();
     });
     this.shotsBtn.addEventListener('click', () => {
       if (this.boothRun) return;
       this.shots = this.shots === 3 ? 4 : this.shots === 4 ? 6 : 3;
+      this.boothIdx = 0;
       this.updateTools();
     });
     this.timerBtn.addEventListener('click', () => {
@@ -585,7 +587,7 @@ export class Camera {
   }
 
   private updateTools(): void {
-    this.ratioBtn.textContent = this.booth ? BOOTH_RATIOS[this.boothIdx].label : RATIOS[this.ratioIdx].label;
+    this.ratioBtn.textContent = this.booth ? this.boothOpt().label : RATIOS[this.ratioIdx].label;
     this.shotsBtn.hidden = !this.booth;
     this.shotsBtn.textContent = this.hooks.t('shotsN').replace('{n}', String(this.shots));
     const secs = TIMERS[this.timerIdx];
@@ -604,11 +606,16 @@ export class Camera {
   }
 
   /** Vùng cắt (theo tỉ lệ 0..1 của khung hình gốc) cho tỉ lệ khung và mức zoom hiện tại. */
-  private cropRect(): { x: number; y: number; w: number; h: number; pw: number; ph: number } {
+  private boothOpt(): BoothOpt {
+    const o = boothOpts(this.shots);
+    return o[this.boothIdx % o.length];
+  }
+
+  private cropRect(native = false): { x: number; y: number; w: number; h: number; pw: number; ph: number } {
     const vw = this.video.videoWidth;
     const vh = this.video.videoHeight;
-    // Photobooth: mỗi tấm luôn là ảnh ngang 4:3
-    const target = this.booth ? BOOTH_RATIOS[this.boothIdx].value : RATIOS[this.ratioIdx].value ?? vw / vh;
+    // Photobooth: xem trước theo tỉ lệ ô; khung chụp thật giữ nguyên tỉ lệ camera để ô nào cũng cắt lại được
+    const target = this.booth && !native ? this.boothOpt().ratio : this.booth ? vw / vh : RATIOS[this.ratioIdx].value ?? vw / vh;
     let cw = vw;
     let ch = vw / target;
     if (ch > vh) {
@@ -783,7 +790,7 @@ export class Camera {
   private grab(): HTMLCanvasElement | null {
     const v = this.video;
     if (!v.videoWidth) return null;
-    const c = this.cropRect();
+    const c = this.cropRect(this.booth);
     const out = document.createElement('canvas');
     out.width = Math.round(c.pw);
     out.height = Math.round(c.ph);
@@ -834,7 +841,7 @@ export class Camera {
     if (run !== this.boothId) return;
     const params = this.effParams();
     const id = this.presetId;
-    const strip = await this.composeStrip(frames);
+    const strip = await this.composeStrip(frames, this.boothIdx);
     if (run !== this.boothId) return;
     if (!strip) { this.cancelBooth(); return; }
     this.close();
@@ -867,7 +874,7 @@ export class Camera {
         frames.push(c);
       } catch { this.msg(this.hooks.t('boothNeed')); return; }
     }
-    const strip = await this.composeStrip(frames, BOOTH_RATIOS[this.boothIdx].value);
+    const strip = await this.composeStrip(frames, this.boothIdx);
     if (!strip) return;
     const params = this.effParams();
     const id = this.presetId;
@@ -876,12 +883,15 @@ export class Camera {
   }
 
   /** Ghép 3–4 ảnh thành một tấm duy nhất. Mở màn chỉnh: đổi bố cục, kéo ảnh trong ô, phóng to. Trả null nếu quay lại. */
-  private composeStrip(frames: HTMLCanvasElement[], ar = frames[0] ? frames[0].width / frames[0].height : 1): Promise<HTMLCanvasElement | null> {
+  private composeStrip(frames: HTMLCanvasElement[], startIdx = 0): Promise<HTMLCanvasElement | null> {
     if (!frames.length) return Promise.resolve(null);
     const t = this.hooks.t;
     const n = frames.length;
-    const base = Math.round(Math.min(frames[0].width, frames[0].height * ar));
-    let layout: BoothLayout = ar > 1.1 ? 'strip' : n === 3 ? 'row' : 'grid';
+    const opts = boothOpts(n);
+    let oi = startIdx % opts.length;
+    let ar = opts[oi].ratio;
+    let layout: BoothLayout = opts[oi].layout;
+    const baseOf = (): number => Math.round(Math.min(frames[0].width, frames[0].height * ar));
     const cells: BoothCell[] = frames.map((src) => ({ src, zoom: 1, ox: 0, oy: 0 }));
     let sel = 0;
 
@@ -896,16 +906,21 @@ export class Camera {
     stage.append(cv);
     const layRow = document.createElement('div');
     layRow.className = 'be-row';
-    const chips = new Map<BoothLayout, HTMLButtonElement>();
-    const opts: [BoothLayout, string][] = [['strip', 'layStrip'], ['grid', 'layGrid'], ['row', 'layRow']];
-    for (const [k, key] of opts) {
+    const chips: HTMLButtonElement[] = [];
+    opts.forEach((o, i) => {
       const b = document.createElement('button');
       b.className = 'chip';
-      b.textContent = t(key);
-      b.addEventListener('click', () => { layout = k; paint(); });
-      chips.set(k, b);
+      b.textContent = `${t(o.layout === 'strip' ? 'layStrip' : o.layout === 'row' ? 'layRow' : n >= 5 ? 'layGrid6' : 'layGrid')} · ${o.label}`;
+      b.addEventListener('click', () => {
+        oi = i;
+        ar = o.ratio;
+        layout = o.layout;
+        for (const c of cells) { c.ox = 0; c.oy = 0; c.zoom = 1; }
+        paint();
+      });
+      chips.push(b);
       layRow.append(b);
-    }
+    });
     const zoomWrap = document.createElement('div');
     zoomWrap.className = 'be-zoom';
     const zoom = document.createElement('input');
@@ -927,9 +942,9 @@ export class Camera {
     ov.append(hint, stage, layRow, zoomWrap, actions);
     this.root.append(ov);
 
-    let geom = boothGeom(n, layout, ar, base);
+    let geom = boothGeom(n, layout, ar, baseOf());
     const paint = (): void => {
-      geom = boothGeom(n, layout, ar, base);
+      geom = boothGeom(n, layout, ar, baseOf());
       const k = Math.min(1, 1100 / Math.max(geom.W, geom.H));
       cv.width = Math.max(1, Math.round(geom.W * k));
       cv.height = Math.max(1, Math.round(geom.H * k));
@@ -940,9 +955,7 @@ export class Camera {
       ctx.strokeStyle = '#e0a030';
       ctx.lineWidth = Math.max(3, geom.cw * 0.012);
       ctx.strokeRect(p.x + ctx.lineWidth / 2, p.y + ctx.lineWidth / 2, geom.cw - ctx.lineWidth, geom.ch - ctx.lineWidth);
-      chips.forEach((b, key) => {
-        b.classList.toggle('active', key === layout);
-      });
+      chips.forEach((b, i) => b.classList.toggle('active', i === oi));
       zoom.value = String(Math.round(cells[sel].zoom * 100));
     };
 

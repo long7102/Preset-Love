@@ -21,6 +21,8 @@ uniform sampler2D uLut;
 uniform sampler2D uMask;
 uniform bool uLocOn;
 uniform vec4 uLoc[4];
+uniform float uDet[4];
+uniform vec2 uLod;
 uniform bool uBypass;
 uniform float uSplit;
 uniform float uExposure, uContrast, uHighlights, uShadows, uFade;
@@ -118,12 +120,20 @@ void main() {
 
   // Chỉnh riêng từng vùng (mặt nạ nằm trong 4 kênh màu): sáng, tương phản, đậm màu, ấm/lạnh
   if (uLocOn) {
-    vec4 m = texture(uMask, uCrop.xy + vUv * uCrop.zw);
+    vec2 uv = uCrop.xy + vUv * uCrop.zw;
+    vec4 m = texture(uMask, uv);
     for (int i = 0; i < 4; i++) {
       float w = m[i];
       if (w > 0.002) {
         vec4 a = uLoc[i];
-        vec3 e = c * exp2(a.x * 1.5);
+        // Mịn (âm) / nét (dương): lấy bản nhoè từ các mức thu nhỏ của ảnh
+        float dt = uDet[i];
+        vec3 s0 = c;
+        if (abs(dt) > 0.01) {
+          vec3 bl = textureLod(uTex, uv, dt > 0.0 ? uLod.x : uLod.y).rgb;
+          s0 = dt > 0.0 ? c + (c - bl) * dt * 1.6 : mix(c, bl, -dt * 0.85);
+        }
+        vec3 e = s0 * exp2(a.x * 1.5);
         e.r *= 1.0 + a.w * 0.22;
         e.b *= 1.0 - a.w * 0.22;
         e = clamp(e, 0.0, 1.0);
@@ -182,7 +192,7 @@ void main() {
 }`;
 
 const UNIFORMS = [
-  'uTex', 'uLut', 'uMask', 'uLocOn', 'uLoc', 'uBypass', 'uSplit', 'uExposure', 'uContrast', 'uHighlights', 'uShadows', 'uFade',
+  'uTex', 'uLut', 'uMask', 'uLocOn', 'uLoc', 'uDet', 'uLod', 'uBypass', 'uSplit', 'uExposure', 'uContrast', 'uHighlights', 'uShadows', 'uFade',
   'uTemp', 'uTint', 'uSat', 'uVib', 'uMono', 'uSAmt', 'uHAmt', 'uBal', 'uVig', 'uGrain',
   'uLutAmt', 'uLutN', 'uAspect', 'uCrop', 'uSCol', 'uHCol', 'uHsl',
 ];
@@ -212,6 +222,7 @@ export class Renderer {
   private maskTex: WebGLTexture;
   private maskOn = false;
   private loc16 = new Float32Array(16);
+  private det4 = new Float32Array(4);
   private last: { p: Params; o: DrawOpts } | null = null;
   imgW = 0;
   imgH = 0;
@@ -323,9 +334,12 @@ export class Renderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   }
 
-  /** 16 số: với mỗi vùng [sáng, tương phản, đậm màu, ấm/lạnh]. */
+  /** 20 số: với mỗi vùng [sáng, tương phản, đậm màu, ấm/lạnh, mịn/nét]. */
   setLocalAdj(a: number[]): void {
-    this.loc16.set(a.slice(0, 16));
+    for (let i = 0; i < 4; i++) {
+      for (let k = 0; k < 4; k++) this.loc16[i * 4 + k] = a[i * 5 + k] ?? 0;
+      this.det4[i] = a[i * 5 + 4] ?? 0;
+    }
   }
 
   resize(w: number, h: number): void {
@@ -357,6 +371,9 @@ export class Renderer {
     gl.uniform1i(L.uMask, 2);
     gl.uniform1i(L.uLocOn, this.maskOn ? 1 : 0);
     gl.uniform4fv(L.uLoc, this.loc16);
+    gl.uniform1fv(L.uDet, this.det4);
+    const side = Math.max(this.imgW, this.imgH, 1);
+    gl.uniform2f(L.uLod, Math.max(0, Math.log2((side / 900) * 1.2)), Math.max(0, Math.log2((side / 900) * 2.6)));
 
     gl.uniform1i(L.uBypass, o.bypass ? 1 : 0);
     gl.uniform1f(L.uSplit, o.split ?? 0);

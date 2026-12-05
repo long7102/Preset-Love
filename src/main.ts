@@ -1146,6 +1146,79 @@ function thumbBody(cv: HTMLCanvasElement, name: string, i: number): HTMLElement[
 }
 
 const CATS = ['film', 'fuji', 'camera', 'aesthetic', 'bw', 'mine'];
+// ---------- Chép và dán bộ chỉnh ----------
+interface Clip { p: Params; id: string | null; k: number; rg: RegionData[] }
+const CLIP_KEY = 'pl.clip';
+function loadClip(): Clip | null {
+  try {
+    const o = JSON.parse(localStorage.getItem(CLIP_KEY) ?? 'null');
+    if (!o) return null;
+    return { p: sanitizeParams(o.p), id: typeof o.id === 'string' ? o.id : null, k: typeof o.k === 'number' ? Math.min(1, Math.max(0, o.k)) : 1, rg: cleanRegions(o.rg).filter((r) => r.kind !== 'brush') };
+  } catch {
+    return null;
+  }
+}
+let clip: Clip | null = loadClip();
+function copyEdits(): void {
+  // vùng tự tô chỉ đúng cho đúng tấm ảnh đó nên không chép; vùng tự nhận (trời, da) thì chép
+  const rg = state.regions.map(stripRegion).filter((r) => r.kind !== 'brush').map((r) => ({ ...r, strokes: [] }));
+  clip = { p: cloneParams(state.params), id: state.activePreset, k: state.intensity, rg };
+  try {
+    localStorage.setItem(CLIP_KEY, JSON.stringify(clip));
+  } catch {
+    /* chế độ riêng tư: vẫn dán được trong lần mở này */
+  }
+  toast(t('clipCopied'));
+  showTab('presets');
+}
+function pasteEdits(): void {
+  if (!clip) return;
+  state.params = cloneParams(clip.p);
+  state.activePreset = clip.id;
+  state.intensity = clip.k;
+  setRegions(clip.rg);
+  layout();
+  schedule();
+  showTab(state.tab);
+  toast(t('clipPasted'));
+}
+
+// ---------- Bộ lọc yêu thích ----------
+const FAV_KEY = 'pl.fav';
+const favs = new Set<string>((() => {
+  try {
+    const a = JSON.parse(localStorage.getItem(FAV_KEY) ?? '[]');
+    return Array.isArray(a) ? a.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+})());
+function toggleFav(id: string): void {
+  if (favs.has(id)) favs.delete(id);
+  else favs.add(id);
+  try {
+    localStorage.setItem(FAV_KEY, JSON.stringify([...favs]));
+  } catch {
+    /* bỏ qua */
+  }
+  const x = thumbsEl?.scrollLeft ?? 0;
+  if (!favs.size && state.cat === 'fav') state.cat = 'film';
+  showTab('presets');
+  if (thumbsEl) thumbsEl.scrollLeft = x;
+}
+function addStar(el: HTMLElement, id: string): void {
+  const on = favs.has(id);
+  const star = h('span', 'star' + (on ? ' on' : ''), on ? '★' : '☆');
+  star.setAttribute('role', 'button');
+  star.setAttribute('aria-label', t(on ? 'favOff' : 'favOn'));
+  star.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    toggleFav(id);
+  });
+  el.append(star);
+}
+const catList = (): string[] => (favs.size ? ['fav', ...CATS] : CATS);
+
 
 /** Một dải bộ lọc liền mạch, chia theo nhóm: vuốt ngang để đi qua từng nhóm, thanh chip phía trên sáng theo nhóm đang xem. */
 function fillThumbs(): void {
@@ -1159,8 +1232,8 @@ function fillThumbs(): void {
   strip.append(mark(c0, 'film'));
 
   const all = allPresets();
-  for (const cat of CATS) {
-    const list = all.filter((x) => x.cat === cat);
+  for (const cat of catList()) {
+    const list = cat === 'fav' ? all.filter((x) => favs.has(x.id)) : all.filter((x) => x.cat === cat);
     if (cat === 'mine' && list.length === 0) {
       strip.append(mark(h('p', 'hint noMine', t('noMine')), 'mine'));
       continue;
@@ -1169,6 +1242,7 @@ function fillThumbs(): void {
       if (cat === 'film') {
         const c = canister(pr.id, pr.name, pr.id === state.activePreset);
         c.addEventListener('click', () => applyPreset(pr.id));
+        addStar(c, pr.id);
         strip.append(mark(c, cat));
         continue;
       }
@@ -1179,6 +1253,7 @@ function fillThumbs(): void {
       b.append(...thumbBody(cv, pr.name, idx));
       paintThumb(cv, pr.p, pr.id);
       b.addEventListener('click', () => applyPreset(pr.id));
+      if (!pr.mine) addStar(b, pr.id);
       if (pr.mine) {
         const del = h('span', 'del', '×');
         del.addEventListener('click', async (ev) => {
@@ -1230,7 +1305,7 @@ let stripJump: (cat: string) => void = () => undefined;
 
 function tabPresets(): void {
   const cats = h('div', 'cats');
-  for (const c of CATS) {
+  for (const c of catList()) {
     const b = h('button', 'chip' + (state.cat === c ? ' active' : ''), t('cat.' + c));
     b.dataset.cat = c;
     b.addEventListener('click', () => {
@@ -1266,6 +1341,8 @@ function tabPresets(): void {
     acts.append(b);
   };
   add(t('fromPhoto'), () => $<HTMLInputElement>('refImg').click());
+  add(t('copyEdits'), copyEdits);
+  if (clip) add(t('pasteEdits'), pasteEdits);
   add(t('savePreset'), async () => {
     const name = await askText(t('namePrompt'), t('save'), t('dlgCancel'));
     if (!name) return;
@@ -1350,10 +1427,10 @@ function updateModes(): void {
   if (!paintActive()) brushRing.hidden = true;
 }
 
-const DEFAULT_ADJ: Record<RegionKind, [number, number, number, number]> = {
-  sky: [-0.12, 0.12, 0.35, 0],
-  skin: [0.12, 0, 0, 0.05],
-  brush: [0.25, 0, 0, 0],
+const DEFAULT_ADJ: Record<RegionKind, [number, number, number, number, number]> = {
+  sky: [-0.12, 0.12, 0.35, 0, 0],
+  skin: [0.12, 0, 0, 0.05, -0.35],
+  brush: [0.25, 0, 0, 0, 0],
 };
 function addRegion(kind: RegionKind): void {
   if (!curSrc) return;
@@ -1416,7 +1493,7 @@ function tabLocal(): void {
   if (!reg) return;
 
   bodyEl.append(h('div', 'subtitle', reg.name));
-  const labels = ['rgExp', 'rgCon', 'rgSat', 'rgTemp'];
+  const labels = ['rgExp', 'rgCon', 'rgSat', 'rgTemp', 'rgDetail'];
   labels.forEach((lab, k) => {
     bodyEl.append(slider({ label: t(lab), min: -1, max: 1, def: 0, get: () => reg.adj[k], set: (v) => { reg.adj[k] = v; } }));
   });
@@ -2216,5 +2293,22 @@ applyLang();
 
 // PWA
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => undefined);
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker
+    .register(`${import.meta.env.BASE_URL}sw.js`)
+    .then((reg) => {
+      // app mở lâu không đóng: mỗi lần quay lại thì hỏi xem có bản mới chưa
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') void reg.update().catch(() => undefined);
+      });
+    })
+    .catch(() => undefined);
+  // bản mới tải xong và đã sẵn sàng (lần cài đầu tiên thì không báo)
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController) $('upd').hidden = false;
+  });
+  $('updBtn').addEventListener('click', async () => {
+    await draftFlush().catch(() => undefined);
+    location.reload();
+  });
 }

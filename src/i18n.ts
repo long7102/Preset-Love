@@ -3,6 +3,16 @@ export type Lang = 'vi' | 'en';
 // [tiếng Việt, English]
 // Nguyên tắc: dùng từ người dùng bình thường hiểu được, tránh thuật ngữ nhiếp ảnh (HSL, tông, cường độ...).
 const dict: Record<string, [string, string]> = {
+  updText: ['Có bản mới rồi em ơi', 'A new version is ready'],
+  updBtn: ['Cập nhật', 'Update'],
+  copyEdits: ['Chép chỉnh sửa', 'Copy edits'],
+  pasteEdits: ['Dán chỉnh sửa', 'Paste edits'],
+  clipCopied: ['Đã chép, mở tấm khác rồi bấm Dán chỉnh sửa nhé', 'Copied. Open another photo and tap Paste edits'],
+  clipPasted: ['Đã dán chỉnh sửa vào tấm này', 'Pasted onto this photo'],
+  'cat.fav': ['Yêu thích', 'Favourites'],
+  favOn: ['Thêm vào yêu thích', 'Add to favourites'],
+  favOff: ['Bỏ khỏi yêu thích', 'Remove from favourites'],
+  rgDetail: ['Mịn / Nét', 'Smooth / Sharp'],
   'tab.local': ['Vùng', 'Areas'],
   sugTitle: ['Gợi ý cho tấm ảnh này', 'Suggested for this photo'],
   'sug.dark': ['Ảnh hơi tối, bộ này làm sáng lên', 'A bit dark, this brightens it'],

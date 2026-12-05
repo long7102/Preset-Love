@@ -11,8 +11,8 @@ export interface Stroke {
   erase: boolean;
 }
 
-/** [độ sáng, tương phản, đậm màu, ấm/lạnh], mỗi số -1..1 */
-export type Adj = [number, number, number, number];
+/** [độ sáng, tương phản, đậm màu, ấm/lạnh, mịn(âm)/nét(dương)], mỗi số -1..1 */
+export type Adj = [number, number, number, number, number];
 
 export interface RegionData {
   name: string;
@@ -196,7 +196,7 @@ export function cleanRegions(raw: unknown): RegionData[] {
     out.push({
       name: typeof r.name === 'string' ? r.name.slice(0, 30) : '',
       kind, invert: r.invert === true, strokes,
-      adj: [n(adj[0], -1, 1, 0), n(adj[1], -1, 1, 0), n(adj[2], -1, 1, 0), n(adj[3], -1, 1, 0)],
+      adj: [n(adj[0], -1, 1, 0), n(adj[1], -1, 1, 0), n(adj[2], -1, 1, 0), n(adj[3], -1, 1, 0), n(adj[4], -1, 1, 0)],
     });
   }
   return out;
@@ -227,8 +227,8 @@ export function packAll(regions: Region[], src: { width: number; height: number 
 }
 
 export function adjArray(regions: { adj: Adj }[]): number[] {
-  const out = new Array<number>(16).fill(0);
-  regions.slice(0, MAX_REGIONS).forEach((r, i) => r.adj.forEach((v, k) => { out[i * 4 + k] = v; }));
+  const out = new Array<number>(20).fill(0);
+  regions.slice(0, MAX_REGIONS).forEach((r, i) => r.adj.forEach((v, k) => { out[i * 5 + k] = v; }));
   return out;
 }
 

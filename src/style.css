@@ -738,50 +738,26 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 #dlg .ask-input { width: 100%; margin: 0 0 16px; padding: 13px 14px; border-radius: 12px; border: 1.5px solid var(--card-muted); background: transparent; color: var(--card-ink); font: inherit; font-size: 16px; }
 #dlg .ask-input:focus { outline: 2px solid var(--amber); outline-offset: 1px; border-color: transparent; }
 
-/* Màn hình chờ lúc mở app: trái tim nhảy tưng tưng, thanh tiến độ có trái tim chạy theo */
-#splash { --p: 0.12; position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; background: var(--ground); color: var(--head); transition: opacity 0.4s ease; animation: spfail 0.4s ease 10s forwards; }
+/* Màn hình chờ lúc mở app: khung ảnh được vẽ, trái tim hiện ra, rồi tên app, kèm thanh tiến độ */
+#splash { --p: 0.12; position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; background: var(--ground); color: var(--head); transition: opacity 0.4s ease; animation: spfail 0.4s ease 10s forwards; }
 #splash.out { opacity: 0; pointer-events: none; }
-#splash .sp-stage { position: relative; width: 210px; height: 190px; }
-#splash .sp-hop { position: absolute; left: 50%; bottom: 26px; width: 112px; height: 112px; margin-left: -56px; transform-origin: 50% 100%; animation: sphop 0.9s cubic-bezier(0.3, 0, 0.3, 1) infinite; }
-#splash .sp-heart { width: 100%; height: 100%; overflow: visible; }
-#splash .body { fill: #ff6f8e; stroke: #2a1a14; stroke-width: 3.5; stroke-linejoin: round; }
-#splash .shine { fill: none; stroke: #fff; stroke-opacity: 0.75; stroke-width: 4.5; stroke-linecap: round; }
-#splash .eyes ellipse { fill: #2a1a14; transform-box: fill-box; transform-origin: center; animation: spblink 2.6s infinite; }
-#splash .eyes circle { fill: #fff; }
-#splash .blush { fill: #ff3d6a; opacity: 0.45; }
-#splash .mouth { fill: none; stroke: #2a1a14; stroke-width: 3.5; stroke-linecap: round; }
-#splash .sp-shadow { position: absolute; left: 50%; bottom: 10px; width: 92px; height: 14px; margin-left: -46px; border-radius: 50%; background: rgba(0, 0, 0, 0.28); animation: spshadow 0.9s cubic-bezier(0.3, 0, 0.3, 1) infinite; }
-html[data-theme='cream'] #splash .sp-shadow { background: rgba(60, 40, 20, 0.2); }
-#splash .sp-star { position: absolute; width: 22px; height: 22px; fill: var(--amber); animation: sptwinkle 1.6s ease-in-out infinite; }
-#splash .s1 { left: 18px; top: 34px; }
-#splash .s2 { right: 14px; top: 58px; width: 16px; height: 16px; animation-delay: 0.5s; }
-#splash .s3 { right: 40px; top: 6px; width: 12px; height: 12px; animation-delay: 1s; }
-#splash .sp-mini { position: absolute; width: 20px; height: 20px; fill: #ff9db3; opacity: 0; animation: spfloat 2.4s ease-in infinite; }
-#splash .m1 { left: 40px; bottom: 90px; }
-#splash .m2 { right: 36px; bottom: 80px; width: 14px; height: 14px; animation-delay: 1.2s; }
-#splash .sp-name { font-family: 'Playfair Display', Georgia, serif; font-size: 28px; font-weight: 700; letter-spacing: -0.01em; }
-#splash .sp-load { position: relative; width: min(260px, 70vw); display: grid; grid-template-columns: 1fr auto; align-items: center; row-gap: 10px; }
-#splash .sp-track { grid-column: 1 / -1; position: relative; height: 12px; border-radius: 999px; background: color-mix(in srgb, var(--head) 16%, transparent); }
-#splash .sp-fill { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--p) * 100%); border-radius: 999px; background: linear-gradient(90deg, #ffb703, #ff6f8e); transition: width 0.25s ease-out; }
-#splash .sp-rider { position: absolute; right: -9px; top: -6px; width: 24px; height: 24px; fill: #ff6f8e; stroke: #2a1a14; stroke-width: 6; stroke-linejoin: round; animation: spbeat 0.6s ease-in-out infinite; }
-#splash .sp-say { font-size: 14px; font-weight: 600; opacity: 0.8; }
-#splash .sp-pct { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
-@keyframes sphop {
-  0% { transform: translateY(0) scale(1.14, 0.84); }
-  18% { transform: translateY(0) scale(0.92, 1.1); }
-  50% { transform: translateY(-46px) scale(0.96, 1.06); }
-  82% { transform: translateY(0) scale(0.96, 1.06); }
-  100% { transform: translateY(0) scale(1.14, 0.84); }
-}
-@keyframes spshadow { 0%, 100% { transform: scale(1.1); opacity: 1; } 50% { transform: scale(0.6); opacity: 0.5; } }
-@keyframes spblink { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
-@keyframes sptwinkle { 0%, 100% { transform: scale(0.4) rotate(0); opacity: 0.4; } 50% { transform: scale(1) rotate(25deg); opacity: 1; } }
-@keyframes spfloat { 0% { transform: translateY(0) scale(0.6); opacity: 0; } 20% { opacity: 0.9; } 100% { transform: translateY(-60px) scale(1); opacity: 0; } }
-@keyframes spbeat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.25); } }
+#splash .sp-mark { width: 84px; height: 84px; stroke: var(--amber); stroke-width: 2; }
+#splash .sp-frame, #splash .sp-heart { stroke-dasharray: 1; stroke-dashoffset: 1; animation: spdraw 0.9s cubic-bezier(0.65, 0, 0.35, 1) forwards; }
+#splash .sp-heart { animation-delay: 0.35s; }
+#splash .sp-name { font-family: 'Playfair Display', Georgia, serif; font-size: 26px; font-weight: 700; letter-spacing: -0.01em; opacity: 0; animation: spname 0.6s ease 0.9s forwards; }
+#splash .sp-load { position: relative; width: min(240px, 66vw); display: grid; grid-template-columns: 1fr auto; align-items: center; row-gap: 10px; margin-top: 6px; }
+#splash .sp-track { grid-column: 1 / -1; position: relative; height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--head) 18%, transparent); overflow: hidden; }
+#splash .sp-fill { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--p) * 100%); border-radius: 999px; background: var(--amber); transition: width 0.25s ease-out; }
+#splash .sp-say { font-size: 13px; font-weight: 600; opacity: 0.75; }
+#splash .sp-pct { font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+@keyframes spdraw { to { stroke-dashoffset: 0; } }
+@keyframes spname { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 /* đường lui: nếu script lỗi không gỡ được màn hình chờ thì tự mờ đi sau 10 giây */
 @keyframes spfail { to { opacity: 0; visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) {
-  #splash .sp-hop, #splash .sp-shadow, #splash .sp-star, #splash .sp-mini, #splash .eyes ellipse, #splash .sp-rider { animation: none; }
-  #splash .sp-mini { display: none; }
+  #splash .sp-frame, #splash .sp-heart { animation: none; stroke-dashoffset: 0; }
+  #splash .sp-name { animation: none; opacity: 1; }
   #splash .sp-fill { transition: none; }
 }
+/* Màn hình chính chỉ có tên app: ẩn các nút trên thanh cho đến khi mở ảnh */
+#app:not(.loaded) .top-left, #app:not(.loaded) .top-actions { visibility: hidden; pointer-events: none; }

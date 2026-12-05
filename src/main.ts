@@ -1572,7 +1572,13 @@ async function saveImage(): Promise<void> {
     const r = await shareOrDownload(blob, `preset-love-${Date.now()}.jpg`, 'image/jpeg');
     if (r === 'shared') toast(t('saved'));
     else if (r === 'downloaded') toast(t('downloaded'));
-    if (r !== 'cancel') setTimeout(() => void addSaved(blob), 1500); // sau khi bảng chia sẻ đóng, tránh dồn bộ nhớ
+    if (r !== 'cancel') {
+      // sau khi bảng chia sẻ đóng, tránh dồn bộ nhớ
+      const sp = frameSpec(state.fx.frame, renderer.imgW, renderer.imgH);
+      const ew = renderer.imgW + sp.l + sp.r;
+      const eh = renderer.imgH + sp.t + sp.b;
+      setTimeout(() => void addSaved(blob, ew, eh), 1500);
+    }
   } catch {
     toast(t('saveFail'));
   } finally {
@@ -1594,7 +1600,9 @@ $('btnAdd').addEventListener('click', (e) => {
   addMenu.hidden = !open;
 });
 let recentTab: 'recent' | 'saved' = 'recent';
+let recentFill = 0;
 async function fillRecent(): Promise<void> {
+  const mine = ++recentFill;
   recentMenu.textContent = '';
   const tabs = h('div', 'recent-tabs');
   for (const id of ['recent', 'saved'] as const) {
@@ -1609,6 +1617,7 @@ async function fillRecent(): Promise<void> {
   recentMenu.append(tabs);
   if (recentTab === 'saved') {
     const items = await listSaved();
+    if (mine !== recentFill) return; // đã đổi tab trong lúc chờ
     if (!items.length) {
       recentMenu.append(h('p', 'hint', t('noSaved')));
       return;
@@ -1642,6 +1651,7 @@ async function fillRecent(): Promise<void> {
     return;
   }
   const items = await listRecent();
+  if (mine !== recentFill) return;
   if (!items.length) {
     recentMenu.append(h('p', 'hint', t('noRecent')));
     return;

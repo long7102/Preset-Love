@@ -54,12 +54,16 @@ function shrink(bmp: ImageBitmap, side: number): HTMLCanvasElement {
   return c;
 }
 
-export async function addSaved(src: Blob): Promise<void> {
+/** w, h: kích thước điểm ảnh của ảnh xuất (nếu biết) để chỉ thu nhỏ, không bao giờ phóng to. */
+export async function addSaved(src: Blob, w = 0, h = 0): Promise<void> {
   try {
     let bmp: ImageBitmap;
+    const k = w > 0 && h > 0 ? Math.min(1, MAX_SIDE / Math.max(w, h)) : 1;
     try {
-      // thu nhỏ ngay lúc giải mã để khỏi giữ cả ảnh 12MP trong bộ nhớ
-      bmp = await createImageBitmap(src, { resizeWidth: MAX_SIDE, resizeQuality: 'medium' });
+      // thu nhỏ ngay lúc giải mã để khỏi giữ cả ảnh 12MP trong bộ nhớ (chỉ khi ảnh lớn hơn khung lưu)
+      bmp = k < 1
+        ? await createImageBitmap(src, { resizeWidth: Math.round(w * k), resizeHeight: Math.round(h * k), resizeQuality: 'medium' })
+        : await createImageBitmap(src);
     } catch {
       bmp = await createImageBitmap(src);
     }

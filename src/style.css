@@ -151,6 +151,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
 .imgbox { position: absolute; }
 #blendView { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; mix-blend-mode: screen; }
 #frameView { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#view { touch-action: pan-y; }
 #view.picking { cursor: crosshair; touch-action: none; }
 
 .empty { padding: 28px 22px 22px; max-width: 420px; width: calc(100% - 32px); background: var(--card); color: var(--card-ink); border-radius: 22px; max-height: calc(100% - 16px); overflow-y: auto; }
@@ -853,3 +854,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .thumb .star, .film .star { position: absolute; top: 0; left: 0; z-index: 2; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; font-size: 17px; line-height: 1; color: #fff; text-shadow: 0 0 3px rgba(0, 0, 0, 0.8); cursor: pointer; }
 .thumb .star.on, .film .star.on { color: #f4b400; }
 .film { position: relative; }
+
+.resume { position: relative; padding-right: 48px; }
+.resume .resume-x { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; font-size: 24px; line-height: 1; border-radius: 50%; opacity: 0.7; }
+.resume .resume-x:hover { opacity: 1; background: rgba(0, 0, 0, 0.1); }

@@ -59,6 +59,20 @@ export async function saveDraftMeta(meta: DraftMeta): Promise<void> {
   }
 }
 
+export async function clearDraft(): Promise<void> {
+  try {
+    const db = await open();
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).clear();
+    await new Promise<void>((resolve) => {
+      tx.oncomplete = tx.onerror = tx.onabort = () => resolve();
+    });
+    db.close();
+  } catch {
+    /* bỏ qua */
+  }
+}
+
 export async function loadDraft(): Promise<{ blob: Blob; meta: DraftMeta } | null> {
   try {
     const db = await open();

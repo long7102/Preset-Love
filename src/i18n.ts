@@ -3,6 +3,9 @@ export type Lang = 'vi' | 'en';
 // [tiếng Việt, English]
 // Nguyên tắc: dùng từ người dùng bình thường hiểu được, tránh thuật ngữ nhiếp ảnh (HSL, tông, cường độ...).
 const dict: Record<string, [string, string]> = {
+  resumeDelAsk: ['Xoá ảnh đang chỉnh dở này đi nhé? Xoá rồi thì không lấy lại được.', 'Delete this unfinished photo? It cannot be brought back.'],
+  resumeDel: ['Xoá ảnh đang chỉnh', 'Delete unfinished photo'],
+  resumeDeleted: ['Đã xoá ảnh đang chỉnh', 'Unfinished photo deleted'],
   updText: ['Có bản mới rồi em ơi', 'A new version is ready'],
   updBtn: ['Cập nhật', 'Update'],
   copyEdits: ['Chép chỉnh sửa', 'Copy edits'],

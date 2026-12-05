@@ -23,7 +23,7 @@ import { colorName } from './colorname';
 import { MAX_REGIONS, adjArray, buildRegion, cleanRegions, drawOverlay, newPack, packAll, paintStroke, strip as stripRegion, writeChannel, type Pack, type Region, type RegionData, type RegionKind, type Stroke } from './local';
 import { analyse, suggest, type Stats, type Tag } from './suggest';
 import { openCrop, renderCrop, isIdentity, type CropState } from './crop';
-import { loadDraft, loadDraftMeta, saveDraftImage, saveDraftMeta, type DraftMeta } from './draft';
+import { clearDraft, loadDraft, loadDraftMeta, saveDraftImage, saveDraftMeta, type DraftMeta } from './draft';
 
 // ---------- Trạng thái ----------
 interface UserPreset { id: string; name: string; p: Params }
@@ -619,6 +619,13 @@ function cleanCrop(o: unknown): CropState | null {
 }
 
 const resumeBtn = $<HTMLButtonElement>('btnResume');
+$('resumeX').addEventListener('click', async (e) => {
+  e.stopPropagation();
+  if (!(await askConfirm(t('resumeDelAsk'), t('dlgDelete'), t('dlgCancel'), true))) return;
+  await clearDraft();
+  resumeBtn.hidden = true;
+  toast(t('resumeDeleted'));
+});
 async function refreshResume(): Promise<void> {
   const m = await loadDraftMeta();
   resumeBtn.hidden = !m;
@@ -1959,13 +1966,14 @@ function setSplit(x: number): void {
   splitEl.style.setProperty('--x', String(state.split));
   schedule();
 }
-btnCompare.addEventListener('click', () => {
-  state.compare = !state.compare;
-  btnCompare.classList.toggle('on', state.compare);
-  splitEl.hidden = !state.compare;
+function setCompare(on: boolean): void {
+  state.compare = on;
+  btnCompare.classList.toggle('on', on);
+  splitEl.hidden = !on;
   splitEl.style.setProperty('--x', String(state.split));
   schedule();
-});
+}
+btnCompare.addEventListener('click', () => setCompare(!state.compare));
 const grip = splitEl.querySelector<HTMLElement>('.grip')!;
 let dragging = false;
 const moveTo = (clientX: number) => {
@@ -1981,9 +1989,27 @@ grip.addEventListener('pointermove', (e) => { if (dragging) moveTo(e.clientX); }
 grip.addEventListener('pointerup', () => { dragging = false; });
 grip.addEventListener('pointercancel', () => { dragging = false; });
 // Chạm vào bất kỳ chỗ nào trên ảnh khi đang so sánh cũng đưa thanh tới đó
+// Vuốt ngang trên ảnh: thanh so sánh chạy theo ngón tay, dừng ở đâu thì giữ nguyên ở đó
+// (bên trái màu gốc, bên phải màu đã chỉnh). Bấm nút So sánh lần nữa để tắt.
+let swipe: { x: number; on: boolean } | null = null;
 view.addEventListener('pointerdown', (e) => {
-  if (state.compare && !state.pickMode) moveTo(e.clientX);
+  if (state.pickMode || !state.loaded || e.button > 0 || paintActive()) return;
+  swipe = { x: e.clientX, on: state.compare };
+  if (state.compare) moveTo(e.clientX);
 });
+view.addEventListener('pointermove', (e) => {
+  if (!swipe || state.pickMode) return;
+  if (!swipe.on) {
+    if (Math.abs(e.clientX - swipe.x) < 14) return;
+    swipe.on = true;
+    clearTimeout(holdTimer);
+    setHold(false);
+    setCompare(true);
+  }
+  moveTo(e.clientX);
+});
+window.addEventListener('pointerup', () => { swipe = null; });
+window.addEventListener('pointercancel', () => { swipe = null; });
 
 // Chấm màu
 btnPick.addEventListener('click', () => {

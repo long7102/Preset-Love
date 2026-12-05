@@ -29,7 +29,7 @@ import { clearDraft, loadDraft, loadDraftMeta, saveDraftImage, saveDraftMeta, ty
 interface UserPreset { id: string; name: string; p: Params }
 
 const state = {
-  fx: { frame: 'none' as FrameKind, caption: '', date: '', tstyle: 'bottom' as TextStyle, leak: 0, seed: 0 },
+  fx: { frame: 'none' as FrameKind, caption: '', date: '', tstyle: 'bottom' as TextStyle, leak: 0, seed: 0, blur: 0, bx: 0.5, by: 0.45, br: 0.28 },
   shot: false, // ảnh vừa chụp bằng camera trong app
   stampDate: new Date(),
   params: cloneParams(DEFAULTS),
@@ -195,6 +195,7 @@ function paintFx(): void {
 function render(): void {
   if (!state.loaded) return;
   renderer.setLocalAdj(adjArray(state.regions));
+  renderer.setFocus(state.fx.bx, state.fx.by, state.fx.br, state.fx.blur);
   renderer.draw(state.params, { split: holding ? 1 : state.compare ? state.split : 0, lutAmt: state.hasLut ? state.lutAmt : 0 });
   paintStamp();
   paintFx();
@@ -205,7 +206,7 @@ function stampMode(id: string | null = state.activePreset): number {
   return pr?.stamp || 0;
 }
 // ---------- Hoàn tác / làm lại ----------
-const FX_DEFAULT = { frame: 'none' as FrameKind, caption: '', date: '', tstyle: 'bottom' as TextStyle, leak: 0, seed: 0 };
+const FX_DEFAULT = { frame: 'none' as FrameKind, caption: '', date: '', tstyle: 'bottom' as TextStyle, leak: 0, seed: 0, blur: 0, bx: 0.5, by: 0.45, br: 0.28 };
 const snapOf = (): string => JSON.stringify({ p: state.params, id: state.activePreset, k: state.intensity, fx: state.fx, rg: state.regions.map(stripRegion) });
 let undoStack: string[] = [];
 let redoStack: string[] = [];
@@ -1475,7 +1476,55 @@ function invertRegion(): void {
   showTab('local'); // dựng lại thanh trượt cho đúng vùng mới
 }
 
+// ---------- Làm mờ hậu cảnh ----------
+const focusRing = $('focusRing');
+let ringTimer = 0;
+function focusActive(): boolean {
+  return state.loaded && state.tab === 'local' && state.fx.blur > 0 && !paintActive() && !state.pickMode && !state.compare;
+}
+function showFocusRing(): void {
+  const fx = state.fx;
+  const sr = stage.getBoundingClientRect();
+  const vr = view.getBoundingClientRect();
+  const d = fx.br * 2 * vr.height;
+  focusRing.style.width = focusRing.style.height = `${d}px`;
+  focusRing.style.left = `${vr.left - sr.left + fx.bx * vr.width}px`;
+  focusRing.style.top = `${vr.top - sr.top + fx.by * vr.height}px`;
+  focusRing.hidden = false;
+  clearTimeout(ringTimer);
+  ringTimer = window.setTimeout(() => { focusRing.hidden = true; }, 1400);
+}
+function moveFocus(e: PointerEvent): void {
+  const vr = view.getBoundingClientRect();
+  state.fx.bx = Math.min(1, Math.max(0, (e.clientX - vr.left) / vr.width));
+  state.fx.by = Math.min(1, Math.max(0, (e.clientY - vr.top) / vr.height));
+  showFocusRing();
+  schedule();
+}
+let focusDrag = false;
+view.addEventListener('pointerdown', (e) => {
+  if (!focusActive() || e.button > 0) return;
+  focusDrag = true;
+  moveFocus(e);
+});
+view.addEventListener('pointermove', (e) => { if (focusDrag) moveFocus(e); });
+window.addEventListener('pointerup', () => { focusDrag = false; });
+window.addEventListener('pointercancel', () => { focusDrag = false; });
+function focusSection(): void {
+  const fx = state.fx;
+  bodyEl.append(h('div', 'subtitle', t('blurTitle')), h('p', 'hint', t('blurHint')));
+  bodyEl.append(
+    slider({ label: t('blurAmt'), min: 0, max: 1, def: 0, get: () => fx.blur, set: (v) => { fx.blur = v; }, onInput: () => { if (fx.blur > 0) showFocusRing(); } }),
+    slider({ label: t('blurSize'), min: 0.08, max: 0.6, def: 0.28, get: () => fx.br, set: (v) => { fx.br = v; }, onInput: () => { if (fx.blur > 0) showFocusRing(); } }),
+  );
+}
+
 function tabLocal(): void {
+  tabLocalAreas();
+  focusSection();
+}
+
+function tabLocalAreas(): void {
   bodyEl.append(h('p', 'hint', t('rgHint')));
   if (state.regions.length) {
     const chips = h('div', 'cats');
@@ -1717,6 +1766,7 @@ async function saveAll(): Promise<void> {
       const rs = (job.look.rg ?? []).map((d) => buildRegion(d, job.src));
       bgRenderer.setMask(packAll(rs, job.src));
       bgRenderer.setLocalAdj(adjArray(rs));
+      bgRenderer.setFocus(fx.bx, fx.by, fx.br, i === batchIdx ? fx.blur : 0);
       const blob = await composeExport({ r: bgRenderer, p: job.look.p, lutAmt: 0, stamp: stampMode(job.look.id), fx, stampDate });
       files.push(new File([blob], `preset-love-${stamp}-${i + 1}.jpg`, { type: 'image/jpeg' }));
     }
@@ -1993,7 +2043,7 @@ grip.addEventListener('pointercancel', () => { dragging = false; });
 // (bên trái màu gốc, bên phải màu đã chỉnh). Bấm nút So sánh lần nữa để tắt.
 let swipe: { x: number; on: boolean } | null = null;
 view.addEventListener('pointerdown', (e) => {
-  if (state.pickMode || !state.loaded || e.button > 0 || paintActive()) return;
+  if (state.pickMode || !state.loaded || e.button > 0 || paintActive() || focusActive()) return;
   swipe = { x: e.clientX, on: state.compare };
   if (state.compare) moveTo(e.clientX);
 });
@@ -2099,7 +2149,7 @@ function setHold(on: boolean): void {
   schedule();
 }
 view.addEventListener('pointerdown', (e) => {
-  if (state.pickMode || state.compare || !state.loaded || e.button > 0 || paintActive()) return;
+  if (state.pickMode || state.compare || !state.loaded || e.button > 0 || paintActive() || focusActive()) return;
   clearTimeout(holdTimer);
   holdTimer = window.setTimeout(() => setHold(true), 160);
 });

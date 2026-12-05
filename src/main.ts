@@ -28,7 +28,7 @@ import { clearDraft, loadDraft, loadDraftMeta, saveDraftImage, saveDraftMeta, ty
 interface UserPreset { id: string; name: string; p: Params }
 
 const state = {
-  fx: { frame: 'none' as FrameKind, caption: '', date: '', tstyle: 'bottom' as TextStyle, leak: 0, seed: 0, blur: 0, bx: 0.5, by: 0.45, br: 0.28 },
+  fx: { frame: 'none' as FrameKind, caption: '', date: '', tstyle: 'bottom' as TextStyle, leak: 0, seed: 0 },
   shot: false, // ảnh vừa chụp bằng camera trong app
   stampDate: new Date(),
   params: cloneParams(DEFAULTS),
@@ -76,7 +76,6 @@ const frame = $('frame');
 const splitEl = $('split');
 const emptyEl = $('empty');
 const bar = $('bar');
-const infoEl = $('info');
 const btnCompare = $('btnCompare');
 const panel = $('panel');
 const tabsEl = $('tabs');
@@ -187,7 +186,6 @@ function paintFx(): void {
 
 function render(): void {
   if (!state.loaded) return;
-  renderer.setFocus(state.fx.bx, state.fx.by, state.fx.br, state.fx.blur);
   renderer.draw(state.params, { split: holding ? 1 : state.compare ? state.split : 0, lutAmt: state.hasLut ? state.lutAmt : 0 });
   paintStamp();
   paintFx();
@@ -198,7 +196,7 @@ function stampMode(id: string | null = state.activePreset): number {
   return pr?.stamp || 0;
 }
 // ---------- Hoàn tác / làm lại ----------
-const FX_DEFAULT = { frame: 'none' as FrameKind, caption: '', date: '', tstyle: 'bottom' as TextStyle, leak: 0, seed: 0, blur: 0, bx: 0.5, by: 0.45, br: 0.28 };
+const FX_DEFAULT = { frame: 'none' as FrameKind, caption: '', date: '', tstyle: 'bottom' as TextStyle, leak: 0, seed: 0 };
 const snapOf = (): string => JSON.stringify({ p: state.params, id: state.activePreset, k: state.intensity, fx: state.fx });
 let undoStack: string[] = [];
 let redoStack: string[] = [];
@@ -233,7 +231,6 @@ function histApply(snap: string): void {
   state.activePreset = o.id ?? null;
   state.intensity = typeof o.k === 'number' ? o.k : 1;
   Object.assign(state.fx, FX_DEFAULT, o.fx);
-  state.fx.blur = 0;
   histCur = snap;
   layout();
   schedule();
@@ -354,11 +351,9 @@ const batchEl = $('batch');
 const batch: HTMLCanvasElement[] = [];
 let batchIdx = 0;
 /** Bộ lọc riêng của từng ảnh trong nhóm (ảnh chưa chỉnh riêng thì dùng bộ lọc đang hiện). */
-interface BlurFx { blur: number; bx: number; by: number; br: number }
-const BLUR_OFF: BlurFx = { blur: 0, bx: 0.5, by: 0.45, br: 0.28 };
-interface Look { p: Params; id: string | null; k: number; shot: boolean; bf?: BlurFx }
+interface Look { p: Params; id: string | null; k: number; shot: boolean }
 const batchLook: (Look | undefined)[] = [];
-const lookNow = (): Look => ({ p: cloneParams(state.params), id: state.activePreset, k: state.intensity, shot: state.shot, bf: { blur: state.fx.blur, bx: state.fx.bx, by: state.fx.by, br: state.fx.br } });
+const lookNow = (): Look => ({ p: cloneParams(state.params), id: state.activePreset, k: state.intensity, shot: state.shot });
 
 function renderBatch(): void {
   batchEl.textContent = '';
@@ -397,14 +392,13 @@ function switchBatch(i: number): void {
   const cur = lookNow();
   batchLook[batchIdx] = cur;
   // ảnh chưa mở lần nào: dùng bộ lọc hiện tại
-  const keep = batchLook[i] ?? { ...cur, bf: { ...BLUR_OFF } };
+  const keep = batchLook[i] ?? cur;
   batchIdx = i;
   setSource(batch[i], false, true);
   state.params = cloneParams(keep.p);
   state.activePreset = keep.id;
   state.intensity = keep.k;
   state.shot = keep.shot;
-  Object.assign(state.fx, keep.bf ?? BLUR_OFF);
   histReset();
   showTab(state.tab);
   schedule();
@@ -493,7 +487,6 @@ function replaceSource(c: HTMLCanvasElement): void {
   renderer.setImage(c);
   state.palette = extractPalette(c, 6);
   setThumbSource(c);
-  infoEl.textContent = `${c.width} × ${c.height}`;
   layout();
   schedule();
   showTab(state.tab);
@@ -513,8 +506,6 @@ async function runCrop(): Promise<void> {
   if (res.canvas !== base) cropInfo.set(res.canvas, { base, st: res.st });
   if (res.canvas !== curSrc) {
     replaceSource(res.canvas);
-    // vị trí giữ nét tính theo khung ảnh cũ, cắt xong thì đặt lại cho khỏi lệch
-    state.fx.bx = BLUR_OFF.bx; state.fx.by = BLUR_OFF.by;
     schedule();
   }
 }
@@ -650,8 +641,7 @@ async function resumeDraft(): Promise<void> {
         state.activePreset = typeof m.activePreset === 'string' ? m.activePreset : null;
         state.intensity = num(m.intensity, 1, 0, 1);
         Object.assign(state.fx, FX_DEFAULT, m.fx as object);
-        state.fx.blur = 0;
-        state.shot = m.shot === true;
+              state.shot = m.shot === true;
         const sd = new Date(m.stampDate);
         if (!isNaN(sd.getTime())) state.stampDate = sd;
         if (typeof m.tab === 'string' && TABS.includes(m.tab)) state.tab = m.tab;
@@ -707,7 +697,6 @@ function setSource(c: HTMLCanvasElement, record = true, keepBatch = false): void
   emptyEl.hidden = true;
   frame.hidden = false;
   bar.hidden = false;
-  infoEl.textContent = `${c.width} × ${c.height}`;
   panel.hidden = false;
   $('app').classList.add('loaded');
   btnSave.disabled = false;
@@ -887,7 +876,6 @@ const TAB_ICONS: Record<string, string> = {
   adjust: '<path d="M4.5 8h15M4.5 16h15"/><circle cx="9" cy="8" r="2.4"/><circle cx="15.5" cy="16" r="2.4"/>',
   hsl: '<circle cx="9.2" cy="10" r="4.6"/><circle cx="14.8" cy="10" r="4.6"/><circle cx="12" cy="15" r="4.6"/>',
   tone: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" class="fill"/>',
-  local: '<ellipse cx="12" cy="12" rx="8" ry="6" stroke-dasharray="3 2.4"/><circle cx="12" cy="12" r="1.9" class="fill"/>',
   frame: '<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="7.5" y="7.5" width="9" height="7" rx="1"/>',
 };
 
@@ -1503,8 +1491,6 @@ async function saveAll(): Promise<void> {
       // nhường luồng chính để editor không bị khựng
       await new Promise((r) => setTimeout(r, 40));
       bgRenderer.setImage(job.src);
-      const bf = job.look.bf ?? BLUR_OFF;
-      bgRenderer.setFocus(bf.bx, bf.by, bf.br, bf.blur);
       const blob = await composeExport({ r: bgRenderer, p: job.look.p, lutAmt: 0, stamp: stampMode(job.look.id), fx, stampDate });
       files.push(new File([blob], `preset-love-${stamp}-${i + 1}.jpg`, { type: 'image/jpeg' }));
     }

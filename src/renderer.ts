@@ -18,7 +18,6 @@ out vec4 outColor;
 
 uniform sampler2D uTex;
 uniform sampler2D uLut;
-uniform vec4 uFocus;
 uniform bool uBypass;
 uniform float uSplit;
 uniform float uExposure, uContrast, uHighlights, uShadows, uFade;
@@ -111,31 +110,7 @@ float hash(vec2 p) {
 
 void main() {
   vec3 src = texture(uTex, uCrop.xy + vUv * uCrop.zw).rgb;
-  vec3 orig = src;
-  // Làm mờ hậu cảnh: giữ nét quanh một điểm, càng xa càng mờ (tản điểm theo xoắn ốc)
-  if (uFocus.w > 0.0) {
-    vec2 dv = (vUv - uFocus.xy) * vec2(uAspect, 1.0);
-    float k = smoothstep(uFocus.z, uFocus.z + 0.3, length(dv)) * uFocus.w;
-    if (k > 0.004) {
-      float rad = k * 0.045;
-      vec2 tsz = vec2(textureSize(uTex, 0));
-      float lod = max(0.0, log2(rad * tsz.y * uCrop.w / 7.0));
-      vec3 acc = vec3(0.0);
-      float wsum = 0.0;
-      for (int j = 0; j < 24; j++) {
-        float fj = float(j) + 0.5;
-        float ang = fj * 2.39996;
-        float rr = sqrt(fj / 24.0) * rad;
-        vec2 off = vec2(cos(ang) / uAspect, sin(ang)) * rr;
-        vec3 sm = textureLod(uTex, uCrop.xy + (vUv + off) * uCrop.zw, lod).rgb;
-        float wt = 1.0 + dot(sm, vec3(0.3333)) * 1.5;
-        acc += sm * wt;
-        wsum += wt;
-      }
-      src = acc / wsum;
-    }
-  }
-  if (uBypass || vUv.x < uSplit) { outColor = vec4(orig, 1.0); return; }
+  if (uBypass || vUv.x < uSplit) { outColor = vec4(src, 1.0); return; }
   vec3 c = src;
 
   // Ánh sáng
@@ -186,7 +161,7 @@ void main() {
 }`;
 
 const UNIFORMS = [
-  'uTex', 'uLut', 'uFocus', 'uBypass', 'uSplit', 'uExposure', 'uContrast', 'uHighlights', 'uShadows', 'uFade',
+  'uTex', 'uLut', 'uBypass', 'uSplit', 'uExposure', 'uContrast', 'uHighlights', 'uShadows', 'uFade',
   'uTemp', 'uTint', 'uSat', 'uVib', 'uMono', 'uSAmt', 'uHAmt', 'uBal', 'uVig', 'uGrain',
   'uLutAmt', 'uLutN', 'uAspect', 'uCrop', 'uSCol', 'uHCol', 'uHsl',
 ];
@@ -213,11 +188,6 @@ export class Renderer {
   private tex: WebGLTexture;
   private lutTex: WebGLTexture;
   private lutN = 0;
-  private focus: [number, number, number, number] = [0.5, 0.5, 0.3, 0];
-  /** Giữ nét quanh (x,y) bán kính r, mờ hậu cảnh amt (0 = tắt). */
-  setFocus(x: number, y: number, r: number, amt: number): void {
-    this.focus = [x, y, r, amt];
-  }
   private last: { p: Params; o: DrawOpts } | null = null;
   imgW = 0;
   imgH = 0;
@@ -335,7 +305,6 @@ export class Renderer {
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, this.lutTex);
     gl.uniform1i(L.uLut, 1);
-    gl.uniform4f(L.uFocus, this.focus[0], this.focus[1], this.focus[2], this.focus[3]);
 
     gl.uniform1i(L.uBypass, o.bypass ? 1 : 0);
     gl.uniform1f(L.uSplit, o.split ?? 0);

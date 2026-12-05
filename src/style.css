@@ -153,7 +153,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
 #frameView { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #view { touch-action: pan-y; }
 #view.picking { cursor: crosshair; touch-action: none; }
-#view.focusing { touch-action: none; }
 
 .empty { padding: 28px 22px 22px; max-width: 420px; width: calc(100% - 32px); background: var(--card); color: var(--card-ink); border-radius: 22px; max-height: calc(100% - 16px); overflow-y: auto; }
 .empty h1 { margin: 0 0 20px; font-size: clamp(28px, 9vw, 38px); line-height: 0.98; font-weight: 800; font-stretch: 104%; letter-spacing: -0.04em; text-wrap: balance; }
@@ -224,8 +223,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
 .tool.on { color: var(--amber); }
 .tool:hover { color: var(--ink); }
 .tool.on:hover { color: var(--amber); }
-.bar-info { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-@media (max-width: 440px) { .bar-info { display: none; } }
 
 /* ---- Bảng điều khiển: nội dung cuộn, thanh tab ở đáy ---- */
 .panel {
@@ -856,13 +853,11 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .resume { position: relative; padding-right: 48px; }
 .resume .resume-x { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; font-size: 24px; line-height: 1; border-radius: 50%; opacity: 0.7; }
 .resume .resume-x:hover { opacity: 1; background: rgba(0, 0, 0, 0.1); }
-#focusRing { position: absolute; z-index: 5; border: 2px dashed #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6); transform: translate(-50%, -50%); pointer-events: none; }
-#focusRing[hidden] { display: none; }
 
 /* Không để trang rộng ra quá màn hình (iPhone sẽ tự thu nhỏ và làm các nút đè lên nhau) */
 html, body { max-width: 100%; overflow-x: hidden; overscroll-behavior-x: none; }
 /* Thanh trên: cột 1fr mặc định không co dưới độ rộng nội dung nên làm cả trang rộng ra → ép co lại */
-.top { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); overflow: hidden; }
+.top { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
 #app { width: 100%; max-width: 100vw; overflow: hidden; }
 @media (max-width: 440px) {
   .top { padding: 0 4px; }
@@ -870,7 +865,6 @@ html, body { max-width: 100%; overflow-x: hidden; overscroll-behavior-x: none; }
   .top .link { padding-left: 6px; padding-right: 6px; }
   .top .btn.primary { padding: 8px 14px; margin-left: 2px; }
 }
-.bar-info { display: none; }
 .bar-tools { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .bar-tools::-webkit-scrollbar { display: none; }
 /* Các hàng cuộn ngang vẫn vuốt ngang được dù trang chỉ cho vuốt dọc */

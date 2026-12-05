@@ -27,6 +27,7 @@ uniform float uLutAmt, uLutN, uAspect;
 uniform vec4 uCrop;
 uniform vec3 uSCol, uHCol;
 uniform float uHsl[24];
+uniform float uDom[24];
 
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 
@@ -61,6 +62,15 @@ vec3 hsl2rgb(vec3 c) {
   return r + vec3(c.z - ch * 0.5);
 }
 
+// Mức "màu này có nhiều trong ảnh không" (0..1) theo sắc, nội suy giữa 24 nấc sắc
+float domW(float h) {
+  float p = h * 24.0 - 0.5;
+  float f = fract(p);
+  int i0 = int(mod(floor(p), 24.0));
+  int i1 = (i0 + 1) % 24;
+  return mix(uDom[i0], uDom[i1], f);
+}
+
 const float CENTERS[8] = float[8](0.0, 30.0, 60.0, 120.0, 180.0, 240.0, 275.0, 320.0);
 
 vec3 applyHsl(vec3 c) {
@@ -71,7 +81,7 @@ vec3 applyHsl(vec3 c) {
   for (int i = 0; i < 8; i++) {
     float d = abs(hd - CENTERS[i]);
     d = min(d, 360.0 - d);
-    float w = max(0.0, 1.0 - d / 45.0);
+    float w = max(0.0, 1.0 - d / 36.0);
     w = w * w * (3.0 - 2.0 * w) * sm;
     dh += w * uHsl[i];
     ds += w * uHsl[8 + i];
@@ -130,7 +140,7 @@ void main() {
   // Màu
   l = luma(c);
   float sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
-  c = mix(vec3(l), c, clamp(1.0 + uSat + uVib * (1.0 - sat), 0.0, 3.0));
+  c = mix(vec3(l), c, clamp(1.0 + uSat + uVib * (1.0 - sat) * domW(rgb2hsl(c).x), 0.0, 3.0));
   c = clamp(c, 0.0, 1.0);
   c = applyHsl(c);
   c = mix(c, vec3(luma(c)), uMono);
@@ -163,7 +173,7 @@ void main() {
 const UNIFORMS = [
   'uTex', 'uLut', 'uBypass', 'uSplit', 'uExposure', 'uContrast', 'uHighlights', 'uShadows', 'uFade',
   'uTemp', 'uTint', 'uSat', 'uVib', 'uMono', 'uSAmt', 'uHAmt', 'uBal', 'uVig', 'uGrain',
-  'uLutAmt', 'uLutN', 'uAspect', 'uCrop', 'uSCol', 'uHCol', 'uHsl',
+  'uLutAmt', 'uLutN', 'uAspect', 'uCrop', 'uSCol', 'uHCol', 'uHsl', 'uDom',
 ];
 
 function hexToRgb(hex: string): [number, number, number] {
@@ -224,8 +234,46 @@ export class Renderer {
     return this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE) as number;
   }
 
+  /** Mỗi nấc sắc (24 nấc) có nhiều trong ảnh không: 1 = màu chủ đạo, 0 = hiếm. Độ tươi chỉ làm rực các màu chủ đạo. */
+  private dom = new Float32Array(24).fill(1);
+  private measureDominant(src: HTMLCanvasElement): void {
+    this.dom.fill(1);
+    const W = 64;
+    const H = Math.max(1, Math.round((W * src.height) / src.width));
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+    ctx.drawImage(src, 0, 0, W, H);
+    const px = ctx.getImageData(0, 0, W, H).data;
+    const bins = new Float32Array(24);
+    let total = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      const r = px[i] / 255, g = px[i + 1] / 255, b = px[i + 2] / 255;
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+      if (d < 0.08 || mx < 0.08 || mn > 0.92) continue; // xám, đen, trắng không tính
+      let h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      h /= 6;
+      bins[Math.min(23, Math.floor(h * 24))]++;
+      total++;
+    }
+    if (total < W * H * 0.02) return; // gần như không có màu (ảnh đen trắng): không giới hạn
+    const sm = new Float32Array(24);
+    let peak = 0;
+    for (let i = 0; i < 24; i++) {
+      sm[i] = (bins[(i + 23) % 24] * 0.25 + bins[i] * 0.5 + bins[(i + 1) % 24] * 0.25) / total;
+      peak = Math.max(peak, sm[i]);
+    }
+    for (let i = 0; i < 24; i++) {
+      const x = Math.min(1, Math.max(0, (sm[i] / peak - 0.2) / 0.35));
+      this.dom[i] = x * x * (3 - 2 * x);
+    }
+  }
+
   setImage(src: HTMLCanvasElement): void {
     const gl = this.gl;
+    this.measureDominant(src);
     this.imgW = src.width;
     this.imgH = src.height;
     gl.bindTexture(gl.TEXTURE_2D, this.tex);
@@ -330,6 +378,7 @@ export class Renderer {
     gl.uniform3fv(L.uSCol, hexToRgb(p.shadowColor));
     gl.uniform3fv(L.uHCol, hexToRgb(p.highlightColor));
     gl.uniform1fv(L.uHsl, new Float32Array(p.hsl));
+    gl.uniform1fv(L.uDom, this.dom);
 
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }

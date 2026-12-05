@@ -1777,7 +1777,10 @@ $('btnReset').addEventListener('click', () => {
   state.params = cloneParams(DEFAULTS);
   state.activePreset = null;
   state.intensity = 1;
-  state.compare = false;
+  // chế độ so sánh và chấm màu cũng về mặc định (tắt hẳn)
+  state.split = 0.5;
+  setCompare(false);
+  if (state.pickMode) togglePick(false);
   Object.assign(state.fx, FX_DEFAULT);
   if (state.hasLut) { renderer.setLut(null); state.hasLut = false; }
   layout();
@@ -1838,13 +1841,22 @@ window.addEventListener('pointerup', () => { swipe = null; });
 window.addEventListener('pointercancel', () => { swipe = null; });
 
 // Chấm màu
-btnPick.addEventListener('click', () => {
-  state.pickMode = !state.pickMode;
-  btnPick.classList.toggle('on', state.pickMode);
-  view.classList.toggle('picking', state.pickMode);
-  if (state.pickMode) toast(t('pickOn'), 3500);
-  else hideLoupe();
-});
+function togglePick(on: boolean): void {
+  state.pickMode = on;
+  btnPick.classList.toggle('on', on);
+  view.classList.toggle('picking', on);
+  if (on) {
+    // đang lấy màu thì không để thanh so sánh hay xem ảnh gốc chen vào
+    if (state.compare) setCompare(false);
+    clearTimeout(holdTimer);
+    setHold(false);
+    swipe = null;
+    toast(t('pickOn'), 5000);
+  } else {
+    hideLoupe();
+  }
+}
+btnPick.addEventListener('click', () => togglePick(!state.pickMode));
 // Con trỏ xem trước màu: rê trên ảnh để thấy màu ở điểm đó (điện thoại: chạm giữ và kéo), nhấc ra là lấy
 const loupe = $('loupe');
 const loupeSw = $('loupeSw');
@@ -1896,10 +1908,8 @@ function finishPick(): void {
   lastHex = null;
   if (!hex || !state.pickMode) return;
   state.picked = hex;
-  state.pickMode = false;
-  btnPick.classList.remove('on');
-  view.classList.remove('picking');
-  toast(`${colorName(hex, getLang() === 'vi')} ${hex.toUpperCase()}`, 2600, hex);
+  togglePick(false);
+  toast(`${colorName(hex, getLang() === 'vi')} ${hex.toUpperCase()}. ${t('pickDone')}`, 5000, hex);
   showTab('tone');
 }
 view.addEventListener('pointerdown', (e) => {

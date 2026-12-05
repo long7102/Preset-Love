@@ -4,6 +4,8 @@ export type Lang = 'vi' | 'en';
 // Nguyên tắc: dùng từ người dùng bình thường hiểu được, tránh thuật ngữ nhiếp ảnh (HSL, tông, cường độ...).
 const dict: Record<string, [string, string]> = {
   crop: ['Cắt, xoay, chỉnh thẳng ảnh', 'Crop, rotate, straighten'],
+  viewFull: ['Xem ảnh toàn màn hình', 'View full screen'],
+  viewBusy: ['Anh đang dựng ảnh cho em xem…', 'Preparing your photo…'],
   cropShort: ['Cắt', 'Crop'],
   cropTitle: ['Cắt và xoay ảnh', 'Crop and rotate'],
   cropFree: ['Tự do', 'Free'],

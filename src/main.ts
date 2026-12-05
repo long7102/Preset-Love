@@ -18,6 +18,7 @@ import { isStandalone, showGuide } from './guide';
 import { markTourSeen, startTour, tourSeen } from './tour';
 import { askConfirm, askText } from './dialog';
 import { addRecent, clearRecent, listRecent } from './history';
+import { openViewer } from './viewer';
 import { openCrop, renderCrop, isIdentity, type CropState } from './crop';
 import { loadDraft, loadDraftMeta, saveDraftImage, saveDraftMeta, type DraftMeta } from './draft';
 
@@ -178,7 +179,7 @@ function paintFx(): void {
 
 function render(): void {
   if (!state.loaded) return;
-  renderer.draw(state.params, { split: state.compare ? state.split : 0, lutAmt: state.hasLut ? state.lutAmt : 0 });
+  renderer.draw(state.params, { split: holding ? 1 : state.compare ? state.split : 0, lutAmt: state.hasLut ? state.lutAmt : 0 });
   paintStamp();
   paintFx();
 }
@@ -1644,6 +1645,7 @@ function showLoupe(e: PointerEvent): void {
   if (!state.pickMode) return;
   const hex = colorAt(e.clientX, e.clientY);
   if (!hex) return;
+  if (pickDown) lastHex = hex;
   $('toast').classList.remove('show'); // gợi ý ban đầu không che con trỏ
   const sr = stage.getBoundingClientRect();
   const x = Math.min(sr.width - 70, Math.max(70, e.clientX - sr.left));
@@ -1658,24 +1660,67 @@ function showLoupe(e: PointerEvent): void {
   loupe.hidden = false;
 }
 const hideLoupe = (): void => { loupe.hidden = true; };
-view.addEventListener('pointerdown', (e) => {
-  if (state.pickMode && e.pointerType !== 'mouse') view.setPointerCapture(e.pointerId);
-  showLoupe(e);
-});
-view.addEventListener('pointermove', showLoupe);
-view.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hideLoupe(); });
-view.addEventListener('pointercancel', hideLoupe);
-view.addEventListener('pointerup', (e) => {
-  if (!state.pickMode) return;
-  const hex = colorAt(e.clientX, e.clientY);
+let lastHex: string | null = null;
+let pickDown = false;
+/** Nhấc ngón: lấy màu cuối cùng đã thấy, kể cả khi ngón đã trượt ra ngoài ảnh. */
+function finishPick(): void {
+  if (!pickDown) return;
+  pickDown = false;
   hideLoupe();
-  if (!hex) return;
+  const hex = lastHex;
+  lastHex = null;
+  if (!hex || !state.pickMode) return;
   state.picked = hex;
   state.pickMode = false;
   btnPick.classList.remove('on');
   view.classList.remove('picking');
   toast(hex.toUpperCase());
   showTab('tone');
+}
+view.addEventListener('pointerdown', (e) => {
+  if (state.pickMode) {
+    view.setPointerCapture(e.pointerId);
+    pickDown = true;
+    lastHex = null;
+  }
+  showLoupe(e);
+});
+view.addEventListener('pointermove', showLoupe);
+view.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !pickDown) hideLoupe(); });
+window.addEventListener('pointerup', finishPick);
+window.addEventListener('pointercancel', finishPick);
+
+// Nhấn giữ ảnh để xem màu gốc, thả ra thì về lại màu đã chỉnh
+let holdTimer = 0;
+let holding = false;
+function setHold(on: boolean): void {
+  if (holding === on) return;
+  holding = on;
+  stage.classList.toggle('holding', on);
+  schedule();
+}
+view.addEventListener('pointerdown', (e) => {
+  if (state.pickMode || state.compare || !state.loaded || e.button > 0) return;
+  clearTimeout(holdTimer);
+  holdTimer = window.setTimeout(() => setHold(true), 160);
+});
+const endHold = (): void => {
+  clearTimeout(holdTimer);
+  setHold(false);
+};
+window.addEventListener('pointerup', endHold);
+window.addEventListener('pointercancel', endHold);
+view.addEventListener('contextmenu', (e) => e.preventDefault());
+
+$('btnView').addEventListener('click', async () => {
+  if (!state.loaded) return;
+  try {
+    const blob = await withBusy(t('viewBusy'), exportBlob);
+    openViewer(blob, t('cropCancel'));
+  } catch (e) {
+    console.error(e);
+    toast(t('saveFail'));
+  }
 });
 
 // Camera trực tiếp: chụp xong chuyển thẳng vào phần chỉnh ảnh với bộ lọc đã chọn

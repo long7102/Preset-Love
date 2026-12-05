@@ -106,8 +106,11 @@ export function openCrop(base: HTMLCanvasElement, start: CropState | null, tx: C
       ['free', tx.free, 0],
       ['1:1', '1:1', 1],
       ['4:5', '4:5', 4 / 5],
+      ['5:4', '5:4', 5 / 4],
       ['3:4', '3:4', 3 / 4],
+      ['4:3', '4:3', 4 / 3],
       ['2:3', '2:3', 2 / 3],
+      ['3:2', '3:2', 3 / 2],
       ['9:16', '9:16', 9 / 16],
       ['16:9', '16:9', 16 / 9],
     ];
@@ -186,9 +189,7 @@ export function openCrop(base: HTMLCanvasElement, start: CropState | null, tx: C
         st.x = 0; st.y = 0; st.w = 1; st.h = 1;
         return;
       }
-      // chiều ngang/dọc của khung theo hướng ảnh: đổi tỉ lệ nếu ảnh đang nằm khác hướng
-      const portraitFrame = fh > fw;
-      const a = (asp > 1) === portraitFrame && asp !== 1 ? 1 / asp : asp;
+      const a = asp; // tỉ lệ đúng như tên: 9:16 là dọc, 16:9 là ngang
       let w = fw;
       let hh = w / a;
       if (hh > fh) {

@@ -799,3 +799,23 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 #crop .crop-tilt input[type='range'] { height: 28px; }
 #crop .crop-tilt input[type='range']::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: rgba(235, 229, 211, 0.35); }
 #crop .crop-tilt input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -10px; border-radius: 50%; background: #f4b400; border: 0; }
+
+/* Thanh công cụ không được tràn ra ngoài màn hình hẹp */
+.bar { min-width: 0; }
+.bar-tools { min-width: 0; flex: 1; }
+.tool { flex: none; }
+@media (max-width: 430px) {
+  .bar { padding: 0 6px; }
+  .bar-tools { gap: 0; justify-content: space-between; }
+  .tool { padding: 8px 8px; }
+  #btnCrop span, #btnReset span { display: none; }
+}
+/* Nhấn giữ ảnh: ẩn khung/chữ/hiệu ứng, chỉ còn ảnh gốc */
+#stage.holding canvas:not(#view) { visibility: hidden; }
+#view { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* Xem ảnh toàn màn hình */
+#viewer { position: fixed; inset: 0; z-index: 80; background: #000; overflow: hidden; touch-action: none; user-select: none; }
+#viewer img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; -webkit-user-drag: none; }
+#viewer .viewer-close { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 12px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.18); color: #fff; display: flex; align-items: center; justify-content: center; z-index: 1; }
+#viewer .viewer-close svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }

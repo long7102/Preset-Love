@@ -865,4 +865,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 
 /* Không để trang rộng ra quá màn hình (iPhone sẽ tự thu nhỏ và làm các nút đè lên nhau) */
 html, body { max-width: 100%; overflow-x: hidden; overscroll-behavior-x: none; }
-.bar-tools { overflow: hidden; }
+.bar-tools { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.bar-tools::-webkit-scrollbar { display: none; }
+/* Các hàng cuộn ngang vẫn vuốt ngang được dù trang chỉ cho vuốt dọc */
+.params, .cats, .thumbs, .cam-presets, .col-layouts, .batch, .sx-track, .bar-tools { touch-action: pan-x pan-y; }

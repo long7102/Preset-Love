@@ -1661,16 +1661,11 @@ applyLang();
 {
   const splash = document.getElementById('splash');
   if (splash) {
-    const pct = document.getElementById('spPct')!;
-    const say = document.getElementById('spSay')!;
-    const lines = t('splashSay').split('|');
     let target = 0.4; // mã đã tải và chạy tới đây
     let shown = 0.12;
     const put = (v: number): void => {
       shown = v;
       splash.style.setProperty('--p', v.toFixed(3));
-      pct.textContent = `${Math.round(v * 100)}%`;
-      say.textContent = lines[Math.min(lines.length - 1, Math.floor(v * lines.length))] ?? '';
     };
     put(shown);
     const fonts = document.fonts?.ready ?? Promise.resolve();

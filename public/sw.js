@@ -22,8 +22,11 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  // File trong /assets/ có mã băm trong tên (đổi nội dung là đổi tên) nên có cache là dùng luôn, khỏi tải lại mỗi lần mở app
+  const immutable = new URL(req.url).pathname.includes('/assets/');
   e.respondWith(
     caches.match(req).then((hit) => {
+      if (hit && immutable) return hit;
       const net = fetch(req)
         .then((res) => {
           if (res.ok) {

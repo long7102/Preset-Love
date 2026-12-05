@@ -869,3 +869,11 @@ html, body { max-width: 100%; overflow-x: hidden; overscroll-behavior-x: none; }
 .bar-tools::-webkit-scrollbar { display: none; }
 /* Các hàng cuộn ngang vẫn vuốt ngang được dù trang chỉ cho vuốt dọc */
 .params, .cats, .thumbs, .cam-presets, .col-layouts, .batch, .sx-track, .bar-tools { touch-action: pan-x pan-y; }
+
+/* Thư viện: hai tab trong menu ảnh gần đây */
+.recent-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+.recent-tab { flex: 1; padding: 8px 6px; font-size: 13px; border-radius: var(--radius); background: var(--line); color: var(--muted); }
+.recent-tab.on { background: var(--amber); color: var(--amber-ink); font-weight: 600; }
+.recent-cell { position: relative; }
+.recent-cell .recent-item { width: 100%; }
+.recent-x { position: absolute; top: 0; right: 0; width: 26px; height: 26px; font-size: 18px; line-height: 1; color: #fff; background: rgba(0, 0, 0, 0.55); border-radius: 0 6px 0 8px; }

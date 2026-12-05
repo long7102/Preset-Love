@@ -19,6 +19,7 @@ import { markTourSeen, startTour, tourSeen } from './tour';
 import { askConfirm, askText } from './dialog';
 import { addRecent, clearRecent, listRecent } from './history';
 import { openViewer } from './viewer';
+import { addSaved, deleteSaved, listSaved } from './gallery';
 import { colorName } from './colorname';
 import { analyse, suggest, type Stats, type Tag } from './suggest';
 import { openCrop, renderCrop, isIdentity, type CropState } from './crop';
@@ -1555,9 +1556,11 @@ async function saveImage(): Promise<void> {
   if (!state.loaded) return;
   btnSave.disabled = true;
   try {
-    const r = await shareOrDownload(await withBusy(t('busySave'), exportBlob), `preset-love-${Date.now()}.jpg`, 'image/jpeg');
+    const blob = await withBusy(t('busySave'), exportBlob);
+    const r = await shareOrDownload(blob, `preset-love-${Date.now()}.jpg`, 'image/jpeg');
     if (r === 'shared') toast(t('saved'));
     else if (r === 'downloaded') toast(t('downloaded'));
+    if (r !== 'cancel') void addSaved(blob);
   } catch {
     toast(t('saveFail'));
   } finally {
@@ -1578,49 +1581,99 @@ $('btnAdd').addEventListener('click', (e) => {
   closeMenus();
   addMenu.hidden = !open;
 });
-$('btnRecent').addEventListener('click', async (e) => {
-  e.stopPropagation();
-  const open = recentMenu.hidden;
-  closeMenus();
-  if (!open) return;
-  const items = await listRecent();
+let recentTab: 'recent' | 'saved' = 'recent';
+async function fillRecent(): Promise<void> {
   recentMenu.textContent = '';
-  if (!items.length) {
-    recentMenu.append(h('p', 'hint', t('noRecent')));
-  } else {
+  const tabs = h('div', 'recent-tabs');
+  for (const id of ['recent', 'saved'] as const) {
+    const b = h('button', 'recent-tab' + (recentTab === id ? ' on' : ''), t(id === 'recent' ? 'tabRecent' : 'tabSaved'));
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      recentTab = id;
+      void fillRecent();
+    });
+    tabs.append(b);
+  }
+  recentMenu.append(tabs);
+  if (recentTab === 'saved') {
+    const items = await listSaved();
+    if (!items.length) {
+      recentMenu.append(h('p', 'hint', t('noSaved')));
+      return;
+    }
     const grid = h('div', 'recent-grid');
     for (const it of items) {
+      const cell = h('div', 'recent-cell');
       const b = h('button', 'recent-item');
       const img = h('img');
       img.src = it.thumb;
       img.alt = '';
       b.append(img);
-      b.addEventListener('click', async () => {
+      b.addEventListener('click', () => {
         closeMenus();
-        const url = URL.createObjectURL(it.blob);
-        try {
-          const im = new Image();
-          im.src = url;
-          await im.decode();
-          setSource(fitToCanvas(im, im.naturalWidth, im.naturalHeight), false);
-        } catch {
-          toast(t('loadFail'));
-        } finally {
-          URL.revokeObjectURL(url);
-        }
+        openViewer(it.blob, t('cropCancel'));
       });
-      grid.append(b);
+      const x = h('button', 'recent-x', '×');
+      x.setAttribute('aria-label', t('savedDel'));
+      x.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (!(await askConfirm(t('savedDelAsk'), t('savedDel'), t('dlgCancel'), true))) return;
+        await deleteSaved(it.id);
+        toast(t('savedDeleted'));
+        void fillRecent();
+      });
+      cell.append(b, x);
+      grid.append(cell);
     }
-    const clear = h('button', 'clear-recent', t('clearRecent'));
-    clear.addEventListener('click', async () => {
-      await clearRecent();
-      closeMenus();
-      toast(t('clearedRecent'));
-    });
-    recentMenu.append(grid, clear);
+    recentMenu.append(grid);
+    return;
   }
+  const items = await listRecent();
+  if (!items.length) {
+    recentMenu.append(h('p', 'hint', t('noRecent')));
+    return;
+  }
+  const grid = h('div', 'recent-grid');
+  for (const it of items) {
+    const b = h('button', 'recent-item');
+    const img = h('img');
+    img.src = it.thumb;
+    img.alt = '';
+    b.append(img);
+    b.addEventListener('click', async () => {
+      closeMenus();
+      const url = URL.createObjectURL(it.blob);
+      try {
+        const im = new Image();
+        im.src = url;
+        await im.decode();
+        setSource(fitToCanvas(im, im.naturalWidth, im.naturalHeight), false);
+      } catch {
+        toast(t('loadFail'));
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    });
+    grid.append(b);
+  }
+  const clear = h('button', 'clear-recent', t('clearRecent'));
+  clear.addEventListener('click', async () => {
+    await clearRecent();
+    closeMenus();
+    toast(t('clearedRecent'));
+  });
+  recentMenu.append(grid, clear);
+}
+$('btnRecent').addEventListener('click', async (e) => {
+  e.stopPropagation();
+  const open = recentMenu.hidden;
+  closeMenus();
+  if (!open) return;
+  await fillRecent();
   recentMenu.hidden = false;
 });
+// bấm trong menu (đổi tab…) không làm menu đóng
+recentMenu.addEventListener('click', (e) => e.stopPropagation());
 document.addEventListener('click', closeMenus);
 let pickMode: 'open' | 'add' = 'open';
 function pickFiles(mode: 'open' | 'add'): void {

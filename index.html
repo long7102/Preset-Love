@@ -72,6 +72,7 @@
       <main class="stage" id="stage">
         <div class="empty" id="empty">
           <h1 data-i18n="chooseTitle">Chọn một tấm ảnh để bắt đầu</h1>
+          <button id="btnResume" class="resume" hidden><img id="resumeImg" alt="" /><span data-i18n="resume">Tiếp tục tấm đang sửa</span></button>
           <button id="btnChoose" class="btn primary big wide" data-i18n="chooseBtn">Chọn ảnh</button>
           <div class="tiles">
             <button id="btnMultiHome" class="tile">
@@ -125,6 +126,10 @@
           <button id="btnPick" class="tool" data-i18n-title="pick" title="Chấm màu">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5l4 4L9 19H5v-4z" /><path d="M13 7l4 4" /></svg>
             <span data-i18n="pickShort">Chấm màu</span>
+          </button>
+          <button id="btnCrop" class="tool" data-i18n-title="crop" title="Cắt, xoay">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v14h14" /><path d="M3 7h14v14" /></svg>
+            <span data-i18n="cropShort">Cắt</span>
           </button>
           <button id="btnReset" class="tool" data-i18n-title="reset" title="Đặt lại">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5" /><path d="M4.5 4.5v4h4" /></svg>

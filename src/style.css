@@ -761,3 +761,38 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 }
 /* Màn hình chính chỉ có tên app: ẩn các nút trên thanh cho đến khi mở ảnh */
 #app:not(.loaded) .top-left, #app:not(.loaded) .top-actions { visibility: hidden; pointer-events: none; }
+
+/* Tiếp tục tấm đang sửa */
+.resume { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 12px 8px 8px; margin: 0 0 10px; border: 1.5px dashed currentColor; border-radius: 14px; background: transparent; color: inherit; font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+.resume[hidden] { display: none; }
+.resume img { width: 44px; height: 44px; object-fit: cover; border-radius: 8px; background: rgba(0, 0, 0, 0.12); }
+
+/* Cắt, xoay, chỉnh thẳng */
+#crop { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); background: #0c0a07; color: #ebe5d3; overflow: auto; touch-action: none; }
+#crop .crop-stage { position: relative; flex: none; touch-action: none; user-select: none; }
+#crop canvas { display: block; background: #222; }
+#crop .crop-dim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.6); pointer-events: none; }
+#crop .crop-box { position: absolute; border: 2px solid #f4b400; box-sizing: border-box; cursor: move; touch-action: none; }
+#crop .crop-box .g { position: absolute; background: rgba(255, 255, 255, 0.4); pointer-events: none; }
+#crop .g1 { left: 33.33%; top: 0; bottom: 0; width: 1px; }
+#crop .g2 { left: 66.66%; top: 0; bottom: 0; width: 1px; }
+#crop .g3 { top: 33.33%; left: 0; right: 0; height: 1px; }
+#crop .g4 { top: 66.66%; left: 0; right: 0; height: 1px; }
+#crop .hd { position: absolute; width: 30px; height: 30px; touch-action: none; }
+#crop .hd::after { content: ''; position: absolute; width: 14px; height: 14px; background: #f4b400; border-radius: 3px; }
+#crop .nw { left: -15px; top: -15px; cursor: nwse-resize; } #crop .nw::after { left: 8px; top: 8px; }
+#crop .ne { right: -15px; top: -15px; cursor: nesw-resize; } #crop .ne::after { right: 8px; top: 8px; }
+#crop .sw { left: -15px; bottom: -15px; cursor: nesw-resize; } #crop .sw::after { left: 8px; bottom: 8px; }
+#crop .se { right: -15px; bottom: -15px; cursor: nwse-resize; } #crop .se::after { right: 8px; bottom: 8px; }
+#crop .crop-tools, #crop .crop-asp, #crop .crop-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+#crop .crop-btn, #crop .crop-chip { padding: 9px 14px; border: 1.5px solid rgba(235, 229, 211, 0.35); border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+#crop .crop-chip { padding: 6px 12px; font-size: 13px; }
+#crop .crop-chip.on { background: #f4b400; border-color: #f4b400; color: #14110b; }
+#crop .crop-btn.primary { background: #f4b400; border-color: #f4b400; color: #14110b; }
+#crop .crop-tilt { display: flex; align-items: center; gap: 10px; width: min(360px, 100%); font-size: 13px; font-weight: 600; }
+#crop .crop-tilt input { flex: 1; min-width: 0; accent-color: #f4b400; }
+#crop .crop-tilt b { min-width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
+#crop { overflow-x: hidden; }
+#crop .crop-tilt input[type='range'] { height: 28px; }
+#crop .crop-tilt input[type='range']::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: rgba(235, 229, 211, 0.35); }
+#crop .crop-tilt input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -10px; border-radius: 50%; background: #f4b400; border: 0; }

@@ -18,6 +18,8 @@ import { isStandalone, showGuide } from './guide';
 import { markTourSeen, startTour, tourSeen } from './tour';
 import { askConfirm, askText } from './dialog';
 import { addRecent, clearRecent, listRecent } from './history';
+import { openCrop, renderCrop, isIdentity, type CropState } from './crop';
+import { loadDraft, loadDraftMeta, saveDraftImage, saveDraftMeta, type DraftMeta } from './draft';
 
 // ---------- Trạng thái ----------
 interface UserPreset { id: string; name: string; p: Params }
@@ -243,6 +245,7 @@ function redo(): void {
 }
 
 function schedule(): void {
+  draftMetaSoon();
   clearTimeout(histTimer);
   histTimer = window.setTimeout(histCommit, 450);
   if (raf) return;
@@ -447,6 +450,177 @@ async function appendFiles(files: File[]): Promise<void> {
   toast(t('batchHint').replace('{n}', String(batch.length)), 4500);
 }
 
+/** Ảnh thu nhỏ cho thumbnail preset */
+function setThumbSource(c: HTMLCanvasElement): void {
+  const tw = 192;
+  const sc = tw / Math.max(c.width, c.height);
+  const small = document.createElement('canvas');
+  small.width = Math.max(1, Math.round(c.width * sc));
+  small.height = Math.max(1, Math.round(c.height * sc));
+  small.getContext('2d')!.drawImage(c, 0, 0, small.width, small.height);
+  thumbR.setImage(small);
+  thumbR.resize(small.width, small.height);
+}
+
+// ---------- Cắt, xoay, chỉnh thẳng ----------
+/** Ảnh đã cắt nhớ ảnh gốc và cách cắt, để mở lại vẫn chỉnh tiếp được. */
+const cropInfo = new WeakMap<HTMLCanvasElement, { base: HTMLCanvasElement; st: CropState }>();
+
+/** Đổi ảnh đang chỉnh sang ảnh khác cùng nội dung (đã cắt), giữ nguyên mọi thông số màu. */
+function replaceSource(c: HTMLCanvasElement): void {
+  curSrc = c;
+  if (batch.length) {
+    batch[batchIdx] = c;
+    renderBatch();
+  }
+  thumbCache.clear();
+  thumbQueue.length = 0;
+  renderer.setImage(c);
+  state.palette = extractPalette(c, 6);
+  setThumbSource(c);
+  infoEl.textContent = `${c.width} × ${c.height}`;
+  layout();
+  schedule();
+  showTab(state.tab);
+}
+
+const cropText = () => ({
+  title: t('cropTitle'), free: t('cropFree'), rotL: t('cropRotL'), rotR: t('cropRotR'), flip: t('cropFlip'),
+  tilt: t('cropTilt'), reset: t('cropReset'), cancel: t('cropCancel'), done: t('cropDone'),
+});
+
+async function runCrop(): Promise<void> {
+  if (!state.loaded || !curSrc) return;
+  const info = cropInfo.get(curSrc);
+  const base = info?.base ?? curSrc;
+  const res = await openCrop(base, info?.st ?? null, cropText());
+  if (!res) return;
+  if (res.canvas !== base) cropInfo.set(res.canvas, { base, st: res.st });
+  if (res.canvas !== curSrc) replaceSource(res.canvas);
+}
+
+// ---------- Bản nháp: cất tấm đang sửa dở trong máy ----------
+let skipDraft = false;
+let draftThumb = '';
+let draftImgTimer = 0;
+let draftMetaTimer = 0;
+
+function draftMeta(): DraftMeta | null {
+  if (!curSrc || !state.loaded) return null;
+  return {
+    v: 1, thumb: draftThumb, at: Date.now(), params: state.params, activePreset: state.activePreset, intensity: state.intensity,
+    fx: state.fx, tab: state.tab, stampDate: state.stampDate.toISOString(), shot: state.shot, crop: cropInfo.get(curSrc)?.st ?? null,
+  };
+}
+
+async function draftImageNow(): Promise<void> {
+  clearTimeout(draftImgTimer);
+  draftImgTimer = 0;
+  if (!curSrc || !state.loaded) return;
+  const base = cropInfo.get(curSrc)?.base ?? curSrc;
+  const tc = document.createElement('canvas');
+  const k = 160 / Math.max(base.width, base.height);
+  tc.width = Math.max(1, Math.round(base.width * k));
+  tc.height = Math.max(1, Math.round(base.height * k));
+  tc.getContext('2d')!.drawImage(base, 0, 0, tc.width, tc.height);
+  draftThumb = tc.toDataURL('image/jpeg', 0.7);
+  const blob = await new Promise<Blob | null>((r) => base.toBlob(r, 'image/jpeg', 0.92));
+  const meta = draftMeta();
+  if (blob && meta) await saveDraftImage(blob, meta);
+}
+function draftImageSoon(): void {
+  clearTimeout(draftImgTimer);
+  draftImgTimer = window.setTimeout(() => void draftImageNow(), 1500);
+}
+function draftMetaSoon(): void {
+  if (skipDraft || !state.loaded) return;
+  clearTimeout(draftMetaTimer);
+  draftMetaTimer = window.setTimeout(() => {
+    draftMetaTimer = 0;
+    if (draftImgTimer) return; // ảnh sắp được cất, kèm luôn thông số
+    const m = draftMeta();
+    if (m && m.thumb) void saveDraftMeta(m);
+  }, 1200);
+}
+/** Cất ngay mọi thứ còn chờ (trước khi về màn hình chính hoặc thoát app). */
+async function draftFlush(): Promise<void> {
+  clearTimeout(draftMetaTimer);
+  draftMetaTimer = 0;
+  if (draftImgTimer) await draftImageNow();
+  else {
+    const m = draftMeta();
+    if (m && m.thumb) await saveDraftMeta(m);
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') void draftFlush();
+});
+window.addEventListener('pagehide', () => void draftFlush());
+
+const num = (v: unknown, d: number, lo: number, hi: number): number => (typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
+function cleanCrop(o: unknown): CropState | null {
+  if (!o || typeof o !== 'object') return null;
+  const c = o as Record<string, unknown>;
+  const w = num(c.w, 1, 0.05, 1);
+  const hh = num(c.h, 1, 0.05, 1);
+  return {
+    rot: Math.round(num(c.rot, 0, 0, 3)), flip: c.flip === true, tilt: num(c.tilt, 0, -15, 15),
+    x: num(c.x, 0, 0, 1 - w), y: num(c.y, 0, 0, 1 - hh), w, h: hh,
+  };
+}
+
+const resumeBtn = $<HTMLButtonElement>('btnResume');
+async function refreshResume(): Promise<void> {
+  const m = await loadDraftMeta();
+  resumeBtn.hidden = !m;
+  if (m) ($<HTMLImageElement>('resumeImg')).src = m.thumb || '';
+}
+
+async function resumeDraft(): Promise<void> {
+  const d = await loadDraft();
+  if (!d) {
+    resumeBtn.hidden = true;
+    toast(t('resumeFail'));
+    return;
+  }
+  try {
+    await withBusy(t('busyLoad'), async () => {
+      const base = await decodeFile(new File([d.blob], 'draft.jpg', { type: 'image/jpeg' }));
+      skipDraft = true;
+      try {
+        setSource(base, false);
+        const m = d.meta;
+        const crop = cleanCrop(m.crop);
+        if (crop && !isIdentity(crop)) {
+          const res = renderCrop(base, crop);
+          cropInfo.set(res, { base, st: crop });
+          replaceSource(res);
+        }
+        state.params = sanitizeParams(m.params);
+        state.activePreset = typeof m.activePreset === 'string' ? m.activePreset : null;
+        state.intensity = num(m.intensity, 1, 0, 1);
+        Object.assign(state.fx, FX_DEFAULT, m.fx as object);
+        state.shot = m.shot === true;
+        const sd = new Date(m.stampDate);
+        if (!isNaN(sd.getTime())) state.stampDate = sd;
+        if (typeof m.tab === 'string') state.tab = m.tab;
+        draftThumb = m.thumb;
+        histReset();
+        layout();
+        showTab(state.tab);
+        schedule();
+      } finally {
+        skipDraft = false;
+      }
+    });
+  } catch (e) {
+    console.error('Không mở lại được bản nháp', e);
+    toast(t('resumeFail'));
+  }
+}
+resumeBtn.addEventListener('click', () => void resumeDraft());
+void refreshResume();
+
 function setSource(c: HTMLCanvasElement, record = true, keepBatch = false): void {
   curSrc = c;
   if (!keepBatch) {
@@ -469,16 +643,9 @@ function setSource(c: HTMLCanvasElement, record = true, keepBatch = false): void
   state.palette = extractPalette(c, 6);
   if (state.palette[0]) state.picked = state.palette[0];
   histReset();
+  if (!skipDraft) draftImageSoon();
 
-  // ảnh thu nhỏ cho thumbnail preset
-  const tw = 192;
-  const sc = tw / Math.max(c.width, c.height);
-  const small = document.createElement('canvas');
-  small.width = Math.max(1, Math.round(c.width * sc));
-  small.height = Math.max(1, Math.round(c.height * sc));
-  small.getContext('2d')!.drawImage(c, 0, 0, small.width, small.height);
-  thumbR.setImage(small);
-  thumbR.resize(small.width, small.height);
+  setThumbSource(c);
 
   emptyEl.hidden = true;
   frame.hidden = false;
@@ -1313,7 +1480,7 @@ $('btnChoose').addEventListener('click', () => pickFiles('open'));
 $('btnHome').addEventListener('click', async () => {
   closeMenus();
   if (!state.loaded) return;
-  if (undoStack.length && !(await askConfirm(t('homeConfirm'), t('dlgOk'), t('dlgCancel')))) return;
+  await draftFlush();
   state.loaded = false;
   batch.length = 0;
   batchLook.length = 0;
@@ -1325,6 +1492,8 @@ $('btnHome').addEventListener('click', async () => {
   $('app').classList.remove('loaded');
   btnSave.disabled = true;
   layout();
+  void refreshResume();
+  toast(t('homeSaved'), 3000);
 });
 const nativeIn = $<HTMLInputElement>('nativeFile');
 $('camNative').addEventListener('click', () => {
@@ -1389,6 +1558,7 @@ $<HTMLInputElement>('refImg').addEventListener('change', async (e) => {
   }
 });
 
+$('btnCrop').addEventListener('click', () => void runCrop());
 btnUndo.addEventListener('click', undo);
 btnRedo.addEventListener('click', redo);
 $('btnReset').addEventListener('click', () => {

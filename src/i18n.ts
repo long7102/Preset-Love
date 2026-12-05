@@ -3,6 +3,20 @@ export type Lang = 'vi' | 'en';
 // [tiếng Việt, English]
 // Nguyên tắc: dùng từ người dùng bình thường hiểu được, tránh thuật ngữ nhiếp ảnh (HSL, tông, cường độ...).
 const dict: Record<string, [string, string]> = {
+  crop: ['Cắt, xoay, chỉnh thẳng ảnh', 'Crop, rotate, straighten'],
+  cropShort: ['Cắt', 'Crop'],
+  cropTitle: ['Cắt và xoay ảnh', 'Crop and rotate'],
+  cropFree: ['Tự do', 'Free'],
+  cropRotL: ['Xoay trái', 'Rotate left'],
+  cropRotR: ['Xoay phải', 'Rotate right'],
+  cropFlip: ['Lật ngang', 'Flip'],
+  cropTilt: ['Chỉnh thẳng', 'Straighten'],
+  cropReset: ['Đặt lại', 'Reset'],
+  cropCancel: ['Huỷ', 'Cancel'],
+  cropDone: ['Xong', 'Done'],
+  resume: ['Tiếp tục tấm đang sửa', 'Continue the photo you were editing'],
+  resumeFail: ['Anh không mở lại được tấm đó, em chọn ảnh mới nhé', 'Could not reopen it, please pick a photo'],
+  homeSaved: ['Anh cất tấm này lại rồi, lúc nào em cũng tiếp tục được', 'Saved your photo, you can continue any time'],
   recent: ['Ảnh gần đây', 'Recent photos'],
   clearRecent: ['Xoá lịch sử ảnh', 'Clear recent photos'],
   clearedRecent: ['Đã xoá lịch sử ảnh', 'Recent photos cleared'],

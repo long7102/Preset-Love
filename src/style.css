@@ -225,7 +225,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
 .tool:hover { color: var(--ink); }
 .tool.on:hover { color: var(--amber); }
 .bar-info { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-@media (max-width: 430px) { .bar-info { display: none; } }
+@media (max-width: 440px) { .bar-info { display: none; } }
 
 /* ---- Bảng điều khiển: nội dung cuộn, thanh tab ở đáy ---- */
 .panel {
@@ -806,10 +806,11 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .bar { min-width: 0; }
 .bar-tools { min-width: 0; flex: 1; }
 .tool { flex: none; }
-@media (max-width: 430px) {
+@media (max-width: 440px) {
   .bar { padding: 0 6px; }
   .bar-tools { gap: 0; justify-content: space-between; }
-  .tool { padding: 8px 8px; }
+  .tool { padding: 8px 6px; gap: 5px; }
+  .tool.icon-only { padding-left: 6px; padding-right: 6px; }
   #btnCrop span, #btnReset span { display: none; }
 }
 /* Nhấn giữ ảnh: ẩn khung/chữ/hiệu ứng, chỉ còn ảnh gốc */
@@ -839,7 +840,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 
 /* Màn hình hẹp: thanh công cụ gọn hơn (tiếng Anh chữ dài nên bỏ chữ sớm hơn) */
 @media (max-width: 380px) { #btnCompare span, #btnPick span { display: none; } }
-@media (max-width: 430px) { :root[lang='en'] #btnCompare span, :root[lang='en'] #btnPick span { display: none; } }
+@media (max-width: 440px) { :root[lang='en'] #btnCompare span, :root[lang='en'] #btnPick span { display: none; } }
 /* Máy 360px: thanh trên cùng gọn lại để không tràn ngang */
 @media (max-width: 380px) {
   .top { padding: 0 6px; }
@@ -861,3 +862,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .resume .resume-x:hover { opacity: 1; background: rgba(0, 0, 0, 0.1); }
 #focusRing { position: absolute; z-index: 5; border: 2px dashed #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6); transform: translate(-50%, -50%); pointer-events: none; }
 #focusRing[hidden] { display: none; }
+
+/* Không để trang rộng ra quá màn hình (iPhone sẽ tự thu nhỏ và làm các nút đè lên nhau) */
+html, body { max-width: 100%; overflow-x: hidden; }
+.bar-tools { overflow: hidden; }

@@ -144,6 +144,7 @@ export class Camera {
   private boothBtn = $<HTMLElement>('camModeBooth');
   private booth = false;
   private boothId = 0;
+  private editing = false; // màn chỉnh photobooth đang mở: không đóng camera ngầm
   private boothRun = 0; // số phiên chụp đang chạy; đổi số này để huỷ phiên cũ
   private rec: MediaRecorder | null = null;
   private recChunks: Blob[] = [];
@@ -321,6 +322,7 @@ export class Camera {
   }
 
   close(): void {
+    if (this.editing) return;
     this.cancelBooth();
     this.stopRec(true);
     this.cancelCount();
@@ -605,12 +607,12 @@ export class Camera {
     this.stampEl.textContent = lines.join('\n');
   }
 
-  /** Vùng cắt (theo tỉ lệ 0..1 của khung hình gốc) cho tỉ lệ khung và mức zoom hiện tại. */
   private boothOpt(): BoothOpt {
     const o = boothOpts(this.shots);
     return o[this.boothIdx % o.length];
   }
 
+  /** Vùng cắt (theo tỉ lệ 0..1 của khung hình gốc) cho tỉ lệ khung và mức zoom hiện tại. */
   private cropRect(native = false): { x: number; y: number; w: number; h: number; pw: number; ph: number } {
     const vw = this.video.videoWidth;
     const vh = this.video.videoHeight;
@@ -792,8 +794,10 @@ export class Camera {
     if (!v.videoWidth) return null;
     const c = this.cropRect(this.booth);
     const out = document.createElement('canvas');
-    out.width = Math.round(c.pw);
-    out.height = Math.round(c.ph);
+    // Photobooth giữ tới 6 tấm cùng lúc: thu về ~2000px cạnh dài để không tràn bộ nhớ canvas của iPhone
+    const k = this.booth ? Math.min(1, 2000 / Math.max(c.pw, c.ph)) : 1;
+    out.width = Math.round(c.pw * k);
+    out.height = Math.round(c.ph * k);
     out.getContext('2d')!.drawImage(v, c.x * v.videoWidth, c.y * v.videoHeight, c.pw, c.ph, 0, 0, out.width, out.height);
     sharpen(out);
     this.stage.classList.add('flash');
@@ -843,7 +847,11 @@ export class Camera {
     const id = this.presetId;
     const strip = await this.composeStrip(frames, this.boothIdx);
     if (run !== this.boothId) return;
-    if (!strip) { this.cancelBooth(); return; }
+    if (!strip) {
+      this.cancelBooth();
+      if (!this.stream) void this.start(); // camera có thể đã tắt khi em rời app lúc đang chỉnh
+      return;
+    }
     this.close();
     this.hooks.onCapture(strip, params, id, false, true);
   }
@@ -874,7 +882,7 @@ export class Camera {
         frames.push(c);
       } catch { this.msg(this.hooks.t('boothNeed')); return; }
     }
-    const strip = await this.composeStrip(frames, this.boothIdx);
+    const strip = await this.composeStrip(frames, frames.length === this.shots ? this.boothIdx : 0);
     if (!strip) return;
     const params = this.effParams();
     const id = this.presetId;
@@ -941,6 +949,7 @@ export class Camera {
     actions.append(back, done);
     ov.append(hint, stage, layRow, zoomWrap, actions);
     this.root.append(ov);
+    this.editing = true;
 
     let geom = boothGeom(n, layout, ar, baseOf());
     const paint = (): void => {
@@ -1010,6 +1019,7 @@ export class Camera {
           out.height = geom.H;
           drawBooth(out.getContext('2d')!, cells, geom);
         }
+        this.editing = false;
         ov.remove();
         resolve(out);
       };

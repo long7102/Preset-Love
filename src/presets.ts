@@ -191,10 +191,6 @@ export const PRESETS: Preset[] = [
     },
   },
   {
-    id: 'fuji-acros', cat: 'camera', vi: 'Fuji Acros', en: 'Fuji Acros',
-    p: { mono: 1, contrast: 0.3, shadows: -0.1, highlights: -0.05, grain: 0.3, vignette: 0.15, hsl: hsl({ 5: [0, 0, -0.15] }) },
-  },
-  {
     id: 'sony-cinetone', cat: 'camera', vi: 'Sony S-Cinetone', en: 'Sony S-Cinetone',
     p: {
       contrast: 0.08, saturation: -0.05, vibrance: 0.15, highlights: -0.22, shadows: 0.1, temperature: 0.05, fade: 0.06,
@@ -206,13 +202,6 @@ export const PRESETS: Preset[] = [
     p: {
       temperature: 0.18, tint: 0.02, saturation: 0.1, contrast: 0.06, exposure: 0.05, highlights: -0.1,
       hsl: hsl({ 0: [0, 0.12, 0.05], 1: [-0.05, 0.12, 0.08], 5: [0, 0.08, 0] }),
-    },
-  },
-  {
-    id: 'hasselblad', cat: 'camera', vi: 'Hasselblad Natural', en: 'Hasselblad Natural',
-    p: {
-      contrast: 0.1, saturation: -0.02, highlights: -0.18, shadows: 0.12, vibrance: 0.1, temperature: 0.02,
-      hsl: hsl({ 3: [0, -0.05, 0], 1: [0, 0.05, 0.04] }),
     },
   },
   {
@@ -474,10 +463,6 @@ export const PRESETS: Preset[] = [
     p: { exposure: -0.05, contrast: 0.12, saturation: -0.12, temperature: 0.12, highlights: -0.14, shadows: -0.04, grain: 0.12, hsl: BLUE_S },
   },
   {
-    id: 'fx-sunglasses', cat: 'fuji', vi: 'Sunglasses', en: 'Sunglasses',
-    p: { contrast: 0.2, saturation: 0.04, fade: 0.06, temperature: -0.02, tint: -0.03, highlights: -0.14, shadows: 0.14, shadowColor: '#1f5a58', shadowAmt: 0.2, grain: 0.12, hsl: BLUE_S },
-  },
-  {
     id: 'fx-iced-tea', cat: 'fuji', vi: 'Long Island Iced Tea', en: 'Long Island Iced Tea',
     p: { contrast: 0.1, saturation: -0.06, fade: 0.06, temperature: 0.12, highlights: 0.07, grain: 0.1, hsl: BLUE_W },
   },
@@ -512,10 +497,6 @@ export const PRESETS: Preset[] = [
   {
     id: 'fx-nostalgia', cat: 'fuji', vi: 'Phong cách hoài cổ', en: 'Nostalgia',
     p: { contrast: 0.1, saturation: -0.12, fade: 0.15, temperature: 0.18, highlights: 0.14, shadows: 0.14, grain: 0.35, hsl: BLUE_S },
-  },
-  {
-    id: 'fx-fresh', cat: 'fuji', vi: 'Phong cách tươi mới', en: 'Fresh',
-    p: { contrast: 0.08, saturation: -0.02, fade: 0.06, temperature: 0.04, tint: -0.08, highlights: -0.07, shadows: -0.07, hsl: BLUE_W },
   },
   {
     id: 'fx-japanese-romance', cat: 'fuji', vi: 'Japanese Romance', en: 'Japanese Romance',

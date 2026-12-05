@@ -409,6 +409,7 @@ input.color::-moz-color-swatch { border: 0; border-radius: 8px; }
 .cam-view { position: relative; }
 #camView { border-radius: 16px; display: block; background: #111; }
 .cam-stage.flash::after { content: ''; position: absolute; inset: 0; background: #fff; opacity: 0.7; pointer-events: none; }
+.cam-native { white-space: nowrap; position: absolute; left: 50%; top: 62%; transform: translateX(-50%); padding: 12px 20px; border-radius: 999px; background: var(--amber); color: var(--amber-ink); font-size: 15px; font-weight: 700; }
 .cam-msg { position: absolute; left: 24px; right: 24px; margin: 0; text-align: center; color: var(--ink); font-size: 15px; line-height: 1.5; }
 .cam-bottom { flex: none; padding: 8px 16px calc(14px + env(safe-area-inset-bottom)); }
 .cam-bottom .cats { margin-bottom: 8px; }
@@ -643,7 +644,6 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .empty .btn.wide { display: block; width: 100%; padding: 17px 22px; font-size: 17px; }
 .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 12px; }
 .tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 80px; padding: 12px 6px; border-radius: 16px; background: #14110b; color: var(--ivory); font-size: 14px; font-weight: 600; line-height: 1.2; text-align: center; }
-.tile.wide2 { grid-column: span 2; flex-direction: row; gap: 12px; min-height: 64px; padding: 12px 16px; }
 .tile svg { width: 26px; height: 26px; fill: none; stroke: var(--amber); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .empty-link { display: block; margin: 20px auto 0; padding: 6px 0; font-size: 15px; font-weight: 600; color: var(--card-ink); text-decoration: underline; text-underline-offset: 4px; }
 

@@ -1249,8 +1249,10 @@ $('btnMulti').addEventListener('click', () => pickFiles(state.loaded ? 'add' : '
 $('btnMultiHome').addEventListener('click', () => pickFiles('open'));
 $('btnChoose').addEventListener('click', () => pickFiles('open'));
 const nativeIn = $<HTMLInputElement>('nativeFile');
-$('btnNative').addEventListener('click', () => nativeIn.click());
-$('btnNativeHome').addEventListener('click', () => nativeIn.click());
+$('camNative').addEventListener('click', () => {
+  camera.close();
+  nativeIn.click();
+});
 nativeIn.addEventListener('change', () => {
   const f = nativeIn.files?.[0];
   nativeIn.value = '';

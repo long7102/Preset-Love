@@ -293,9 +293,11 @@ export class Camera {
     return Math.hypot(a.x - b.x, a.y - b.y);
   }
 
-  private msg(text: string): void {
+  private msg(text: string, fallback = false): void {
     this.msgEl.textContent = text;
     this.msgEl.hidden = !text;
+    // Khi camera trong app không mở được, cho đường lui: dùng app Camera của máy
+    $<HTMLElement>('camNative').hidden = !fallback;
   }
 
   private stopStream(): void {
@@ -313,7 +315,7 @@ export class Camera {
     if (!live) this.stopStream();
     this.shutter.disabled = true;
     if (!navigator.mediaDevices?.getUserMedia) {
-      this.msg(this.hooks.t('camUnsupported'));
+      this.msg(this.hooks.t('camUnsupported'), true);
       return;
     }
     this.msg(this.hooks.t('camStarting'));
@@ -337,7 +339,7 @@ export class Camera {
       this.loop();
     } catch (e) {
       const name = (e as DOMException).name;
-      this.msg(this.hooks.t(name === 'NotFoundError' ? 'camNone' : name === 'NotAllowedError' ? 'camDenied' : 'camUnsupported'));
+      this.msg(this.hooks.t(name === 'NotFoundError' ? 'camNone' : name === 'NotAllowedError' ? 'camDenied' : 'camUnsupported'), true);
     }
   }
 

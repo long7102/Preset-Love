@@ -91,9 +91,15 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: s
 }
 
 let toastTimer = 0;
-function toast(msg: string, ms = 2000): void {
+function toast(msg: string, ms = 2000, swatch?: string): void {
   const el = $('toast');
   el.textContent = msg;
+  if (swatch) {
+    const sw = document.createElement('i');
+    sw.className = 'toast-sw';
+    sw.style.background = swatch;
+    el.prepend(sw);
+  }
   el.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => el.classList.remove('show'), ms);
@@ -1674,7 +1680,7 @@ function finishPick(): void {
   state.pickMode = false;
   btnPick.classList.remove('on');
   view.classList.remove('picking');
-  toast(hex.toUpperCase());
+  toast(hex.toUpperCase(), 2400, hex);
   showTab('tone');
 }
 view.addEventListener('pointerdown', (e) => {

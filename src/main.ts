@@ -1197,7 +1197,6 @@ function toggleFav(id: string): void {
     /* bỏ qua */
   }
   const x = thumbsEl?.scrollLeft ?? 0;
-  if (!favs.size && state.cat === 'fav') state.cat = 'film';
   showTab('presets');
   if (thumbsEl) thumbsEl.scrollLeft = x;
 }
@@ -1212,7 +1211,7 @@ function addStar(el: HTMLElement, id: string): void {
   });
   el.append(star);
 }
-const catList = (): string[] => (favs.size ? ['fav', ...CATS] : CATS);
+const catList = (): string[] => CATS;
 
 
 /** Một dải bộ lọc liền mạch, chia theo nhóm: vuốt ngang để đi qua từng nhóm, thanh chip phía trên sáng theo nhóm đang xem. */
@@ -1228,7 +1227,8 @@ function fillThumbs(): void {
 
   const all = allPresets();
   for (const cat of catList()) {
-    const list = cat === 'fav' ? all.filter((x) => favs.has(x.id)) : all.filter((x) => x.cat === cat);
+    // yêu thích nằm trong "Của tôi" (sau các bộ lọc tự tạo); bản gốc vẫn ở nhóm của nó, có sao sáng
+    const list = cat === 'mine' ? [...all.filter((x) => x.mine), ...all.filter((x) => !x.mine && favs.has(x.id))] : all.filter((x) => x.cat === cat);
     if (cat === 'mine' && list.length === 0) {
       strip.append(mark(h('p', 'hint noMine', t('noMine')), 'mine'));
       continue;

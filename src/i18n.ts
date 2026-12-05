@@ -12,7 +12,6 @@ const dict: Record<string, [string, string]> = {
   pasteEdits: ['Dán chỉnh sửa', 'Paste edits'],
   clipCopied: ['Đã chép, mở tấm khác rồi bấm Dán chỉnh sửa nhé', 'Copied. Open another photo and tap Paste edits'],
   clipPasted: ['Đã dán chỉnh sửa vào tấm này', 'Pasted onto this photo'],
-  'cat.fav': ['Yêu thích', 'Favourites'],
   favOn: ['Thêm vào yêu thích', 'Add to favourites'],
   favOff: ['Bỏ khỏi yêu thích', 'Remove from favourites'],
   sugTitle: ['Gợi ý cho tấm ảnh này', 'Suggested for this photo'],

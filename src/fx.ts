@@ -114,6 +114,8 @@ export function formatDate(iso: string): string {
 
 /** Chữ do người dùng đặt: vị trí (tỉ lệ trên cả khung), hệ số phóng, góc xoay (radian). */
 export interface TextAt { x: number; y: number; s: number; r: number }
+/** Hộp bao quanh chữ vừa vẽ (đơn vị ảnh, tâm cx/cy, góc xoay rot): để giao diện vẽ khung chọn có tay nắm. null nếu không có chữ. */
+export let textBox: { cx: number; cy: number; w: number; h: number; rot: number } | null = null;
 
 function drawText(ctx: CanvasRenderingContext2D, spec: FrameSpec, w: number, h: number, lines: string[], style: TextStyle, at: TextAt | null): void {
   const W = w + spec.l + spec.r;
@@ -133,13 +135,15 @@ function drawText(ctx: CanvasRenderingContext2D, spec: FrameSpec, w: number, h: 
   ctx.fillStyle = ink;
   ctx.textBaseline = 'middle';
   const sf = STYLE_FONT[style] ?? STYLE_FONT.bottom;
-  const block = (size0: number, weight: number, step0: number, align: CanvasTextAlign, x: number, cy: number): void => {
+  const block = (size0: number, weight: number, step0: number, align: CanvasTextAlign, x: number, cy: number): number => {
     const size = size0 * sf.scale;
     const step = step0 * sf.scale;
     ctx.font = `${sf.italic ? 'italic ' : ''}${sf.css === CAPTION_FONT ? weight : sf.css.includes('Dancing') ? 700 : 400} ${size}px ${sf.css}`;
     ctx.textAlign = align;
     let y = cy - ((lines.length - 1) * step) / 2;
-    for (const l of lines) { ctx.fillText(l, x, y); y += step; }
+    let wMax = 0;
+    for (const l of lines) { ctx.fillText(l, x, y); wMax = Math.max(wMax, ctx.measureText(l).width); y += step; }
+    return wMax;
   };
   const pad = u * 0.05;
   const bandSize = Math.min(spec.b * 0.2, u * 0.06);
@@ -156,8 +160,10 @@ function drawText(ctx: CanvasRenderingContext2D, spec: FrameSpec, w: number, h: 
     ctx.shadowBlur = u * 0.016;
   } else ctx.shadowBlur = 0;
   ctx.translate(cx, cy);
-  ctx.rotate((style === 'tilt' ? -0.07 : 0) + (at ? at.r : 0));
-  block(size, style === 'center' ? 800 : 500, step, 'center', 0, 0);
+  const rot = (style === 'tilt' ? -0.07 : 0) + (at ? at.r : 0);
+  ctx.rotate(rot);
+  const tw = block(size, style === 'center' ? 800 : 500, step, 'center', 0, 0);
+  textBox = { cx, cy, w: tw + size * 0.8, h: lines.length * step * sf.scale + size * 0.3, rot };
   ctx.restore();
 }
 
@@ -166,6 +172,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, spec: FrameSpec, w: num
   const W = w + spec.l + spec.r;
   const H = h + spec.t + spec.b;
   const u = Math.min(w, h);
+  textBox = null;
   ctx.save();
   if (spec.kind !== 'none') {
     // phần khung = hình lớn trừ đi ô ảnh (có thể bo góc)

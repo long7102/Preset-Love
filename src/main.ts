@@ -12,7 +12,7 @@ import { Collage } from './collage';
 import { drawStamp, stampReady } from './stamp';
 import { showSocial } from './social';
 import { extractLook } from './extract';
-import { BOOTH_TONES, FRAMES, FrameKind, TEXT_STYLES, TextStyle, drawBlend, drawFrame, formatDate, frameSpec, fxFontsReady, STYLE_FONT } from './fx';
+import { BOOTH_TONES, FRAMES, FrameKind, TEXT_STYLES, TextStyle, drawBlend, drawFrame, formatDate, frameSpec, fxFontsReady, STYLE_FONT, textBox } from './fx';
 import { canisterSvg } from './film';
 import { isStandalone, showGuide } from './guide';
 import { markTourSeen, startTour, tourSeen } from './tour';
@@ -195,6 +195,7 @@ function paintFx(): void {
   fctx.clearRect(0, 0, fw, fh);
   fctx.scale(fw / Wt, fh / Ht);
   drawFrame(fctx, spec, iw, ih, captionLines(), state.fx.tstyle, textAt());
+  syncTextDrag();
   const bw = renderer.canvas.width;
   const bh = renderer.canvas.height;
   if (blendView.width !== bw || blendView.height !== bh) { blendView.width = bw; blendView.height = bh; }
@@ -994,23 +995,68 @@ function tabHsl(): void {
   bodyEl.append(make(t('hue'), 0), make(t('sat'), 8), make(t('lum'), 16));
 }
 
-// Lớp bắt cử chỉ để kéo chữ trên ảnh: chỉ bật khi đang ở tab Khung và bấm "Kéo chữ"
+// Chỉnh chữ trên ảnh như một hộp chọn: kéo thân hộp để dời, kéo góc để to nhỏ, nút xoay, nút dời.
+// Hai ngón chụm/xoay ở bất kỳ đâu cũng được; trên máy tính cuộn chuột đổi cỡ, Shift + cuộn xoay.
 let moveText = false;
 const textDrag = document.createElement('div');
 textDrag.id = 'textDrag';
-const textDot = document.createElement('i');
-textDrag.append(textDot);
-frame.append(textDrag);
+const tbox = document.createElement('div');
+tbox.id = 'textBox';
+const mkHandle = (cls: string, label: string, glyph = ''): HTMLElement => {
+  const el = document.createElement('div');
+  el.className = cls;
+  el.setAttribute('aria-label', label);
+  el.setAttribute('role', 'button');
+  el.textContent = glyph;
+  tbox.append(el);
+  return el;
+};
+const corners = (['nw', 'ne', 'sw', 'se'] as const).map((c) => mkHandle('tb-corner ' + c, t('tbScale')));
+const rotBtn = mkHandle('tb-btn tb-rot', t('tbRotate'), '⟳');
+const moveBtn = mkHandle('tb-btn tb-move', t('tbMove'), '✥');
+textDrag.append(tbox);
+stage.append(textDrag); // nằm ngoài khung ảnh để tay nắm và nút không bị cắt ở mép
 function syncTextDrag(): void {
   const on = moveText && state.tab === 'frame' && state.loaded;
   textDrag.hidden = !on;
   if (!on) return;
-  const a = textAt();
-  textDot.style.left = `${(a ? a.x : 0.5) * 100}%`;
-  textDot.style.top = `${(a ? a.y : 0.9) * 100}%`;
+  // phủ đúng lên khung ảnh
+  const sr = stage.getBoundingClientRect();
+  const fr = frame.getBoundingClientRect();
+  textDrag.style.left = `${fr.left - sr.left}px`;
+  textDrag.style.top = `${fr.top - sr.top}px`;
+  textDrag.style.width = `${fr.width}px`;
+  textDrag.style.height = `${fr.height}px`;
+  const bx = textBox;
+  tbox.hidden = !bx;
+  if (!bx) return;
+  const sp = frameSpec(state.fx, renderer.imgW, renderer.imgH);
+  const Wt = renderer.imgW + sp.l + sp.r;
+  const Ht = renderer.imgH + sp.t + sp.b;
+  tbox.classList.toggle('flip', bx.cx / Wt > 0.6); // gần mép phải thì đưa hai nút sang bên trái
+  tbox.style.left = `${(bx.cx / Wt) * 100}%`;
+  tbox.style.top = `${(bx.cy / Ht) * 100}%`;
+  tbox.style.width = `${(bx.w / Wt) * 100}%`;
+  tbox.style.height = `${(bx.h / Ht) * 100}%`;
+  tbox.style.transform = `translate(-50%, -50%) rotate(${bx.rot}rad)`;
 }
 {
-  // Một ngón: dời chữ. Hai ngón: chụm để to nhỏ, xoay để nghiêng chữ. Trên máy tính: kéo chuột, cuộn để đổi cỡ, Shift + cuộn để xoay.
+  const clampS = (v: number): number => Math.min(5, Math.max(0.3, v));
+  /** Lần đầu chạm: chốt vị trí hiện tại (mặc định) của chữ để không bị nhảy. */
+  const pin = (): void => {
+    const fx = state.fx;
+    if (fx.tx != null || !textBox) return;
+    const sp = frameSpec(fx, renderer.imgW, renderer.imgH);
+    fx.tx = textBox.cx / (renderer.imgW + sp.l + sp.r);
+    fx.ty = textBox.cy / (renderer.imgH + sp.t + sp.b);
+  };
+  const centreClient = (): { x: number; y: number } => {
+    const r = textDrag.getBoundingClientRect();
+    return { x: r.left + (state.fx.tx ?? 0.5) * r.width, y: r.top + (state.fx.ty ?? 0.9) * r.height };
+  };
+  const refresh = (): void => { schedule(); render(); syncTextDrag(); };
+
+  // Dời + chụm/xoay bằng một hoặc hai ngón ở bất kỳ đâu trên ảnh (kể cả thân hộp)
   const ptrs = new Map<number, { x: number; y: number }>();
   let g = { cx: 0, cy: 0, tx: 0.5, ty: 0.9, d: 1, a: 0, s: 1, r: 0 };
   const stat = (): { cx: number; cy: number; d: number; a: number } => {
@@ -1020,6 +1066,7 @@ function syncTextDrag(): void {
       : { cx: p.x, cy: p.y, d: 1, a: 0 };
   };
   const rebase = (): void => {
+    pin();
     const st = stat();
     g = { cx: st.cx, cy: st.cy, tx: state.fx.tx ?? 0.5, ty: state.fx.ty ?? 0.9, d: st.d, a: st.a, s: state.fx.ts, r: state.fx.tr };
   };
@@ -1030,23 +1077,15 @@ function syncTextDrag(): void {
     fx.tx = Math.min(1, Math.max(0, g.tx + (st.cx - g.cx) / r.width));
     fx.ty = Math.min(1, Math.max(0, g.ty + (st.cy - g.cy) / r.height));
     if (ptrs.size >= 2) {
-      fx.ts = Math.min(5, Math.max(0.3, g.s * (st.d / g.d)));
+      fx.ts = clampS(g.s * (st.d / g.d));
       fx.tr = g.r + (st.a - g.a);
     }
-    syncTextDrag();
-    schedule();
+    refresh();
   };
   textDrag.addEventListener('pointerdown', (e) => {
+    if ((e.target as HTMLElement).closest('.tb-corner, .tb-rot')) return; // tay nắm tự xử lý
     textDrag.setPointerCapture(e.pointerId);
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (ptrs.size === 1 && state.fx.tx == null) {
-      // lần đầu: chữ nhảy tới chỗ chạm
-      const r = textDrag.getBoundingClientRect();
-      state.fx.tx = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
-      state.fx.ty = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
-      syncTextDrag();
-      schedule();
-    }
     rebase();
   });
   textDrag.addEventListener('pointermove', (e) => {
@@ -1057,18 +1096,63 @@ function syncTextDrag(): void {
   const end = (e: PointerEvent): void => {
     if (!ptrs.delete(e.pointerId)) return;
     if (ptrs.size) rebase();
-    else if (state.tab === 'frame') showTab('frame');
   };
   textDrag.addEventListener('pointerup', end);
   textDrag.addEventListener('pointercancel', end);
+
+  // Tay nắm: góc = to nhỏ theo khoảng cách tới tâm; nút xoay = xoay quanh tâm
+  const grab = (el: HTMLElement, start: (c: { x: number; y: number }, e: PointerEvent) => (e: PointerEvent) => void): void => {
+    let mv: ((e: PointerEvent) => void) | null = null;
+    let id = -1;
+    el.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      pin();
+      id = e.pointerId;
+      el.setPointerCapture(id);
+      mv = start(centreClient(), e);
+    });
+    el.addEventListener('pointermove', (e) => { if (e.pointerId === id && mv) mv(e); });
+    const up = (e: PointerEvent): void => { if (e.pointerId === id) { id = -1; mv = null; } };
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+  };
+  for (const c of corners) {
+    grab(c, (ctr, e0) => {
+      const d0 = Math.hypot(e0.clientX - ctr.x, e0.clientY - ctr.y) || 1;
+      const s0 = state.fx.ts;
+      return (e) => { state.fx.ts = clampS(s0 * (Math.hypot(e.clientX - ctr.x, e.clientY - ctr.y) / d0)); refresh(); };
+    });
+  }
+  grab(rotBtn, (ctr, e0) => {
+    const a0 = Math.atan2(e0.clientY - ctr.y, e0.clientX - ctr.x);
+    const r0 = state.fx.tr;
+    return (e) => { state.fx.tr = r0 + (Math.atan2(e.clientY - ctr.y, e.clientX - ctr.x) - a0); refresh(); };
+  });
+  // Nút dời: kéo để di chuyển (cùng việc với kéo thân hộp, nhưng nằm ngoài hộp để không che chữ)
+  moveBtn.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    moveBtn.setPointerCapture(e.pointerId);
+    ptrs.clear();
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    rebase();
+  });
+  moveBtn.addEventListener('pointermove', (e) => {
+    if (!ptrs.has(e.pointerId)) return;
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    apply();
+  });
+  moveBtn.addEventListener('pointerup', end);
+  moveBtn.addEventListener('pointercancel', end);
+
   textDrag.addEventListener('wheel', (e) => {
     e.preventDefault();
     const fx = state.fx;
-    if (fx.tx == null) { fx.tx = 0.5; fx.ty = 0.9; }
+    pin();
     if (e.shiftKey) fx.tr += (e.deltaY > 0 ? 1 : -1) * 0.08;
-    else fx.ts = Math.min(5, Math.max(0.3, fx.ts * (e.deltaY > 0 ? 0.92 : 1.08)));
-    syncTextDrag();
-    schedule();
+    else fx.ts = clampS(fx.ts * (e.deltaY > 0 ? 0.92 : 1.08));
+    refresh();
   }, { passive: false });
 }
 

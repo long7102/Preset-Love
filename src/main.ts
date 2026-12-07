@@ -996,6 +996,7 @@ function tabHsl(): void {
 
 // Chỉnh chữ trên ảnh như một hộp chọn: kéo thân hộp để dời, kéo góc để to nhỏ, nút xoay, nút dời.
 // Hai ngón chụm/xoay ở bất kỳ đâu cũng được; trên máy tính cuộn chuột đổi cỡ, Shift + cuộn xoay.
+let textSel = false; // chữ đang được chọn: chỉ khi đó mới hiện viền, tay nắm và các nút
 const textDrag = document.createElement('div');
 textDrag.id = 'textDrag';
 const tbox = document.createElement('div');
@@ -1019,9 +1020,14 @@ delBtn.addEventListener('click', () => {
   fx.caption = '';
   fx.date = '';
   fx.tx = null; fx.ty = null; fx.ts = 1; fx.tr = 0;
+  textSel = false;
   schedule();
   showTab('frame');
 });
+// chạm ra ngoài chữ thì bỏ chọn
+document.addEventListener('pointerdown', (e) => {
+  if (textSel && !(e.target instanceof Element && e.target.closest('#textBox'))) { textSel = false; syncTextDrag(); }
+}, true);
 textDrag.append(tbox);
 stage.append(textDrag); // nằm ngoài khung ảnh để tay nắm và nút không bị cắt ở mép
 function syncTextDrag(): void {
@@ -1037,6 +1043,7 @@ function syncTextDrag(): void {
   textDrag.style.height = `${fr.height}px`;
   const bx = textBox;
   tbox.hidden = !bx;
+  tbox.classList.toggle('sel', textSel && !!bx);
   if (!bx) return;
   const sp = frameSpec(state.fx, renderer.imgW, renderer.imgH);
   const Wt = renderer.imgW + sp.l + sp.r;
@@ -1092,6 +1099,7 @@ function syncTextDrag(): void {
   };
   tbox.addEventListener('pointerdown', (e) => {
     if ((e.target as HTMLElement).closest('.tb-corner, .tb-rot')) return; // tay nắm tự xử lý
+    if (!textSel) { textSel = true; syncTextDrag(); }
     tbox.setPointerCapture(e.pointerId);
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     rebase();

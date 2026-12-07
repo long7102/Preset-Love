@@ -12,6 +12,7 @@ import { Collage } from './collage';
 import { drawStamp, stampReady } from './stamp';
 import { showSocial } from './social';
 import { extractLook } from './extract';
+import { openChill } from './chill';
 import { BOOTH_TONES, FRAMES, FrameKind, TEXT_STYLES, TextStyle, drawBlend, drawFrame, paintOuterCorners, formatDate, frameSpec, fxFontsReady, STYLE_FONT, textBox } from './fx';
 import { canisterSvg } from './film';
 import { isStandalone, showGuide } from './guide';
@@ -2367,28 +2368,21 @@ function applyTheme(id: string): void {
   try { localStorage.setItem('pl.theme', th.id); } catch { /* chế độ riêng tư */ }
   renderThemeRow();
 }
-/** Hàng chấm màu chọn giao diện ở màn hình chính. */
+/** Nhãn nút đổi giao diện ở màn hình chính: tên giao diện đang dùng. */
 function renderThemeRow(): void {
-  const row = $('themeRow');
   const cur = document.documentElement.dataset.theme ?? 'dark';
-  row.textContent = '';
-  for (const th of THEMES) {
-    const b = h('button', 'theme-dot' + (th.id === cur ? ' active' : ''));
-    const fill = document.createElement('i');
-    fill.style.background = `linear-gradient(135deg, ${th.bg} 50%, ${th.ac} 50%)`;
-    b.append(fill);
-    b.setAttribute('aria-label', t(th.key));
-    b.addEventListener('click', () => { applyTheme(th.id); toast(t(th.key)); });
-    row.append(b);
-  }
-  row.append(h('p', 'theme-name', t((THEMES.find((x) => x.id === cur) ?? THEMES[0]).key)));
+  $('themeHomeLabel').textContent = t((THEMES.find((x) => x.id === cur) ?? THEMES[0]).key);
 }
-$('btnTheme').addEventListener('click', () => {
+function cycleTheme(): void {
   const cur = THEMES.findIndex((x) => x.id === (document.documentElement.dataset.theme ?? 'dark'));
   const next = THEMES[(Math.max(cur, 0) + 1) % THEMES.length];
   applyTheme(next.id);
   toast(t(next.key));
-});
+}
+$('btnTheme').addEventListener('click', cycleTheme);
+$('btnThemeHome').addEventListener('click', cycleTheme);
+$('btnChill').addEventListener('click', openChill);
+$('btnChillHome').addEventListener('click', openChill);
 $('btnLang').addEventListener('click', () => {
   setLang(getLang() === 'vi' ? 'en' : 'vi');
   applyLang();

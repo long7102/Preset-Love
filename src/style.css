@@ -1052,8 +1052,13 @@ html, body { max-width: 100%; overflow-x: hidden; overscroll-behavior-x: none; }
 :root[data-theme='midnight'] #splash .sp-fill::after { content: '✦'; position: absolute; right: -8px; top: -9px; color: var(--amber); font-size: 14px; line-height: 1; }
 
 /* Chọn giao diện ngay ở màn hình chính */
-.theme-row { display: flex; justify-content: center; gap: 12px; margin: 18px 0 4px; flex-wrap: wrap; }
-.theme-dot { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--card-muted); position: relative; overflow: hidden; padding: 0; }
-.theme-dot i { position: absolute; inset: 0; }
-.theme-dot.active { outline: 2.5px solid var(--amber); outline-offset: 2px; }
-.theme-name { width: 100%; text-align: center; font-size: 13px; color: var(--card-muted); margin: 0; }
+.home-tools { display: flex; justify-content: center; gap: 10px; margin: 16px 0 4px; flex-wrap: wrap; }
+.tool-pill { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--card-muted); color: var(--card-ink); font-size: 14px; font-weight: 600; }
+.tool-pill svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Hình nền chill: ẩn hết giao diện, chỉ còn nền động */
+#chill { position: fixed; inset: 0; z-index: 90; background: var(--ground); cursor: pointer; animation: chillin 0.6s ease; }
+#chill canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#chill .chill-hint { position: absolute; left: 0; right: 0; bottom: calc(28px + env(safe-area-inset-bottom)); text-align: center; font-size: 13px; color: var(--muted); animation: chillhint 4.5s ease forwards; pointer-events: none; }
+@keyframes chillin { from { opacity: 0; } to { opacity: 1; } }
+@keyframes chillhint { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }

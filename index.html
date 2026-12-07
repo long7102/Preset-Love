@@ -89,6 +89,9 @@
         </div>
         <b class="brand">Preset Love</b>
         <div class="top-actions">
+          <button id="btnChill" class="link icon" data-i18n-title="chill" title="Hình nền chill">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" /></svg>
+          </button>
           <button id="btnTheme" class="link icon" data-i18n-title="theme" title="Giao diện">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" /></svg>
           </button>
@@ -127,7 +130,16 @@
               <span data-i18n="modeBooth">Photobooth</span>
             </button>
           </div>
-          <div class="theme-row" id="themeRow" role="group" data-i18n-title="themePick" title="Màu giao diện"></div>
+          <div class="home-tools">
+            <button id="btnThemeHome" class="tool-pill" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" /></svg>
+              <span id="themeHomeLabel"></span>
+            </button>
+            <button id="btnChillHome" class="tool-pill" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" /></svg>
+              <span data-i18n="chill">Hình nền chill</span>
+            </button>
+          </div>
           <button id="btnGuideHome" class="empty-link" data-i18n="installHome">Cài lên điện thoại</button>
         </div>
         <div class="frame" id="frame" hidden>

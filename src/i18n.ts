@@ -301,6 +301,7 @@ const dict: Record<string, [string, string]> = {
   themeEmber: ['Giao diện than ấm', 'Ember theme'],
   themeMidnight: ['Giao diện xanh đêm', 'Midnight theme'],
   chill: ['Hình nền chill', 'Chill wallpaper'],
+  chillSound: ['Bật/tắt âm thanh nền', 'Toggle ambient sound'],
   chillHint: ['Chạm để quay lại', 'Tap to go back'],
   themePick: ['Màu giao diện', 'Colour theme'],
   themeDark: ['Giao diện tối', 'Dark theme'],

@@ -20,8 +20,8 @@ interface Scene {
   flake: [number, number, number];
   flakes: number;
 }
-const NIGHT: Scene = { img: 'night', night: true, lu: 0.7, lv: 0.267, lake: 0.68, ru: 0.69, light: [200, 220, 255], mist: [150, 178, 235], cloud: [170, 195, 240], flake: [235, 242, 255], flakes: 70 };
-const DAWN: Scene = { img: 'dawn', night: false, lu: 0.7, lv: 0.255, lake: 0.679, ru: 0.7, light: [255, 226, 160], mist: [255, 214, 200], cloud: [255, 224, 200], flake: [255, 244, 224], flakes: 26 };
+const NIGHT: Scene = { img: 'night', night: true, lu: 0.7, lv: 0.267, lake: 0.68, ru: 0.69, light: [200, 220, 255], mist: [150, 178, 235], cloud: [170, 195, 240], flake: [235, 242, 255], flakes: 130 };
+const DAWN: Scene = { img: 'dawn', night: false, lu: 0.7, lv: 0.255, lake: 0.679, ru: 0.7, light: [255, 226, 160], mist: [255, 214, 200], cloud: [255, 224, 200], flake: [255, 244, 224], flakes: 55 };
 const LIGHT_THEMES = ['cream', 'clay', 'azure'];
 
 const pick = (): Scene => {
@@ -45,6 +45,46 @@ const load = (key: string): Promise<HTMLImageElement> => {
 setTimeout(() => { for (const k of ['night', 'dawn']) if (urlOf(k)) void load(k).catch(() => cache.delete(k)); }, 5000);
 
 const TAU = Math.PI * 2;
+
+// Âm thanh nền êm: gió và sóng nước nhẹ, tạo bằng nhiễu lọc thấp, đổi âm lượng chậm theo nhịp sóng.
+// Mặc định tắt; trạng thái bật/tắt được nhớ lại.
+const SOUND_KEY = 'pl.chillSound';
+function startAmbient(): () => void {
+  const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  const ac = new AC();
+  const len = ac.sampleRate * 6;
+  const buf = ac.createBuffer(1, len, ac.sampleRate);
+  const d = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
+  // nối đầu-cuối cho liền mạch
+  const fade = 4000;
+  for (let i = 0; i < fade; i++) { const k = i / fade; d[len - fade + i] = d[len - fade + i] * (1 - k) + d[i] * k; }
+  const layer = (freq: number, gain: number, lfoHz: number, lfoAmt: number): GainNode => {
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    src.loopEnd = (len - fade) / ac.sampleRate;
+    const lp = ac.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = freq;
+    const g = ac.createGain();
+    g.gain.value = gain;
+    const lfo = ac.createOscillator();
+    lfo.frequency.value = lfoHz;
+    const la = ac.createGain();
+    la.gain.value = lfoAmt;
+    lfo.connect(la).connect(g.gain);
+    src.connect(lp).connect(g).connect(ac.destination);
+    src.start(Math.random() * 3);
+    lfo.start();
+    return g;
+  };
+  layer(420, 0.1, 0.125, 0.05); // sóng, nhịp 8 giây
+  layer(900, 0.04, 0.07, 0.025); // gió
+  void ac.resume();
+  return () => { void ac.close(); };
+}
 let open = false;
 
 export function openChill(): void {
@@ -59,7 +99,26 @@ export function openChill(): void {
   const hint = document.createElement('p');
   hint.className = 'chill-hint';
   hint.textContent = t('chillHint');
-  root.append(cv, hint);
+  const snd = document.createElement('button');
+  snd.className = 'chill-snd';
+  snd.type = 'button';
+  snd.setAttribute('aria-label', t('chillSound'));
+  const sndIcon = (on: boolean): string => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/>${on ? '<path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>' : '<path d="M17 9l5 6M22 9l-5 6"/>'}</svg>`;
+  let stopSnd: (() => void) | null = null;
+  const setSound = (on: boolean): void => {
+    snd.innerHTML = sndIcon(on);
+    snd.classList.toggle('on', on);
+    stopSnd?.();
+    stopSnd = null;
+    if (on) { try { stopSnd = startAmbient(); } catch { snd.innerHTML = sndIcon(false); } }
+    try { localStorage.setItem(SOUND_KEY, on ? '1' : '0'); } catch { /* bỏ qua */ }
+  };
+  snd.addEventListener('click', (e) => { e.stopPropagation(); setSound(!stopSnd); });
+  let wasOn = false;
+  try { wasOn = localStorage.getItem(SOUND_KEY) === '1'; } catch { /* bỏ qua */ }
+  snd.innerHTML = sndIcon(false);
+  root.append(cv, hint, snd);
+  if (wasOn) setSound(true);
   document.body.append(root);
 
   const ctx = cv.getContext('2d')!;
@@ -111,15 +170,22 @@ export function openChill(): void {
     return { x: Math.random(), y: Math.random(), z, ph: rnd(0, TAU), sw: rnd(0.004, 0.012) };
   });
   const wisps = [
-    { v: sc.lv - 0.02, w: 0.55, a: 0.07, n: 1, o: 0.1 },
-    { v: sc.lv + 0.07, w: 0.7, a: 0.06, n: 1, o: 0.55 },
-    { v: 0.14, w: 0.6, a: 0.05, n: 1, o: 0.8 },
+    { v: sc.lv - 0.03, w: 0.6, a: 0.16, o: 0.05 },
+    { v: sc.lv + 0.06, w: 0.75, a: 0.14, o: 0.35 },
+    { v: 0.12, w: 0.65, a: 0.12, o: 0.6 },
+    { v: 0.2, w: 0.8, a: 0.12, o: 0.85 },
+    { v: 0.34, w: 0.7, a: 0.1, o: 0.2 },
+    { v: 0.43, w: 0.9, a: 0.09, o: 0.7 },
   ];
   const mists = [
-    { v: 0.57, w: 0.9, h: 0.045, a: 0.1, o: 0.0 },
-    { v: 0.63, w: 1.1, h: 0.05, a: 0.09, o: 0.45 },
-    { v: 0.665, w: 0.8, h: 0.03, a: 0.08, o: 0.8 },
+    { v: 0.54, w: 0.95, h: 0.05, a: 0.16, o: 0.0, s: 1 },
+    { v: 0.6, w: 1.15, h: 0.055, a: 0.15, o: 0.4, s: 0.8 },
+    { v: 0.645, w: 0.9, h: 0.04, a: 0.14, o: 0.7, s: 1.2 },
+    { v: 0.67, w: 1.2, h: 0.03, a: 0.13, o: 0.2, s: 0.7 },
+    { v: 0.71, w: 1.0, h: 0.025, a: 0.1, o: 0.55, s: 0.9 },
+    { v: 0.9, w: 1.3, h: 0.05, a: 0.07, o: 0.3, s: 0.6 },
   ];
+  const sparkles = Array.from({ length: 44 }, () => ({ u: rnd(0.3, 0.8), v: rnd(0.7, 0.88), ph: rnd(0, TAU), k: 1 + Math.floor(rnd(0, 3)), r: rnd(0.6, 1.4) }));
   const glints = Array.from({ length: 34 }, (_, k) => ({ f: (k + 0.5) / 34, w: rnd(0.4, 1), ph: rnd(0, TAU), k: 1 + (k % 3), dx: rnd(-1, 1) }));
 
   const draw = (time: number): void => {
@@ -141,7 +207,7 @@ export function openChill(): void {
       const [a, b] = v < 0.78 ? [0.3, 0.76] : v < 0.88 ? [0.42, 0.74] : [0.5, 0.72];
       const x0 = mapX(a);
       const x1 = mapX(b);
-      const amp = (0.25 + 1.5 * d) * dpr;
+      const amp = (0.4 + 2.4 * d) * dpr;
       const dx = amp * (Math.sin(y * 0.05 / dpr + time * OM) * 0.7 + Math.sin(y * 0.13 / dpr - time * OM * 2) * 0.3);
       const fade = Math.min(1, d * 6);
       ctx.drawImage(bg, x0, y, x1 - x0, strip, x0 + dx * fade, y, x1 - x0, strip);
@@ -155,15 +221,32 @@ export function openChill(): void {
     for (const g of glints) {
       const y = rtop + Math.pow(g.f, 1.35) * (rbot - rtop);
       const sw = (0.5 + g.f * 1.6) * g.w * ih * 0.035 * (0.75 + 0.25 * Math.sin(time * OM * g.k + g.ph));
-      const al = (1 - g.f * 0.8) * (0.07 + 0.07 * (0.5 + 0.5 * Math.sin(time * OM * g.k + g.ph)));
+      const al = (1 - g.f * 0.8) * (0.1 + 0.1 * (0.5 + 0.5 * Math.sin(time * OM * g.k + g.ph)));
       ctx.fillStyle = col(sc.light, al);
       ctx.fillRect(rx - sw / 2 + g.dx * 4 * dpr, y, sw, Math.max(1, (0.8 + g.f * 1.6) * dpr));
+    }
+
+    // Lấp lánh li ti trên mặt nước, sáng dần rồi tắt dần theo nhịp
+    for (const sp of sparkles) {
+      const k = Math.max(0, Math.sin(time * OM * sp.k + sp.ph));
+      if (k < 0.05) continue;
+      const near = 1 - Math.min(1, Math.abs(sp.u - sc.ru) * 2.2);
+      const x = mapX(sp.u);
+      const y = mapY(sp.v);
+      const r = sp.r * dpr * (1 + k);
+      const gg = ctx.createRadialGradient(x, y, 0, x, y, r * 3);
+      gg.addColorStop(0, col(sc.light, 0.5 * k * (0.35 + 0.65 * near)));
+      gg.addColorStop(1, col(sc.light, 0));
+      ctx.fillStyle = gg;
+      ctx.beginPath();
+      ctx.arc(x, y, r * 3, 0, TAU);
+      ctx.fill();
     }
 
     // Sương trôi ngang giữa các sườn núi và hàng thông xa
     for (const m of mists) {
       const cw = m.w * W;
-      const x = ((((m.o + time / 90) % 1) + 1) % 1) * (W + cw * 2) - cw;
+      const x = ((((m.o + (time * m.s) / 45) % 1) + 1) % 1) * (W + cw * 2) - cw;
       const y = mapY(m.v);
       ctx.save();
       ctx.translate(x, y);
@@ -184,9 +267,9 @@ export function openChill(): void {
         const tw = 0.5 + 0.5 * Math.sin(time * OM * s.k + s.ph);
         const x = mapX(s.u);
         const y = mapY(s.v);
-        const r = (1.6 + 1.6 * tw) * dpr;
+        const r = (1.6 + 2.2 * tw) * dpr;
         const g = ctx.createRadialGradient(x, y, 0, x, y, r * 3);
-        g.addColorStop(0, `rgba(235,242,255,${0.22 * s.a * tw})`);
+        g.addColorStop(0, `rgba(235,242,255,${0.3 * s.a * tw})`);
         g.addColorStop(1, 'rgba(235,242,255,0)');
         ctx.fillStyle = g;
         ctx.beginPath();
@@ -200,7 +283,7 @@ export function openChill(): void {
     const R = Math.min(W, H) * 0.45;
     const pulse = 0.5 + 0.5 * Math.sin(time * OM);
     let g = ctx.createRadialGradient(lx, ly, 0, lx, ly, R);
-    g.addColorStop(0, col(sc.light, 0.07 + 0.05 * pulse));
+    g.addColorStop(0, col(sc.light, 0.1 + 0.08 * pulse));
     g.addColorStop(1, col(sc.light, 0));
     ctx.fillStyle = g;
     ctx.beginPath();
@@ -221,31 +304,35 @@ export function openChill(): void {
       ctx.fill();
     }
 
-    // Mây mỏng trôi chậm (băng qua cả màn hình mất khoảng 100 giây)
+    // Mây mỏng trôi chậm (băng qua cả màn hình mất khoảng một phút), mỗi đám gồm vài mảng chồng nhau
     for (const c of wisps) {
       const cw = c.w * W;
-      const x = ((((c.o + time / 100) % 1) + 1) % 1) * (W + cw * 2) - cw;
+      const x = ((((c.o + time / 60) % 1) + 1) % 1) * (W + cw * 2) - cw;
       const y = mapY(c.v);
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.scale(1, 0.1);
-      const gg = ctx.createRadialGradient(0, 0, 0, 0, 0, cw * 0.5);
-      gg.addColorStop(0, col(sc.cloud, c.a));
-      gg.addColorStop(1, col(sc.cloud, 0));
-      ctx.fillStyle = gg;
-      ctx.beginPath();
-      ctx.arc(0, 0, cw * 0.5, 0, TAU);
-      ctx.fill();
-      ctx.restore();
+      for (let k = 0; k < 3; k++) {
+        const ox = (k - 1) * cw * 0.26;
+        const rr = cw * (0.3 - Math.abs(k - 1) * 0.06);
+        ctx.save();
+        ctx.translate(x + ox, y + Math.sin(k * 2 + c.o * 9) * ih * 0.004);
+        ctx.scale(1, 0.13);
+        const gg = ctx.createRadialGradient(0, 0, 0, 0, 0, rr);
+        gg.addColorStop(0, col(sc.cloud, c.a));
+        gg.addColorStop(1, col(sc.cloud, 0));
+        ctx.fillStyle = gg;
+        ctx.beginPath();
+        ctx.arc(0, 0, rr, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      }
     }
 
     // Tuyết / hạt sáng: thưa, rơi chậm; hạt gần to và nhanh hơn, hạt xa nhỏ và mờ
     ctx.globalCompositeOperation = 'source-over';
     for (const f of flakes) {
-      const speed = 0.012 + 0.03 * f.z; // màn hình/giây
+      const speed = 0.016 + 0.04 * f.z; // màn hình/giây
       const y = (((f.y + time * speed) % 1) + 1) % 1;
       const x = (f.x + Math.sin(time * 0.3 + f.ph) * f.sw * (0.5 + f.z)) % 1;
-      const r = (0.7 + 2.4 * f.z) * dpr;
+      const r = (0.8 + 2.8 * f.z) * dpr;
       const a = (0.25 + 0.55 * f.z) * Math.min(1, y * 8, (1 - y) * 8);
       const gg = ctx.createRadialGradient(x * W, y * H, 0, x * W, y * H, r * 2);
       gg.addColorStop(0, col(sc.flake, a));
@@ -301,6 +388,7 @@ export function openChill(): void {
 
   const close = (): void => {
     open = false;
+    stopSnd?.();
     cancelAnimationFrame(raf);
     removeEventListener('resize', resize);
     removeEventListener('keydown', onKey);

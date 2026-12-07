@@ -1059,6 +1059,6 @@ html, body { max-width: 100%; overflow-x: hidden; overscroll-behavior-x: none; }
 /* Hình nền chill: ẩn hết giao diện, chỉ còn nền động */
 #chill { position: fixed; inset: 0; z-index: 90; background: var(--ground); cursor: pointer; animation: chillin 0.6s ease; }
 #chill canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-#chill .chill-hint { position: absolute; left: 0; right: 0; bottom: calc(28px + env(safe-area-inset-bottom)); text-align: center; font-size: 13px; color: var(--muted); animation: chillhint 4.5s ease forwards; pointer-events: none; }
+#chill .chill-hint { position: absolute; left: 0; right: 0; bottom: calc(28px + env(safe-area-inset-bottom)); text-align: center; font-size: 13px; color: rgba(255,255,255,0.85); text-shadow: 0 1px 6px rgba(0,0,0,0.55); animation: chillhint 4.5s ease forwards; pointer-events: none; }
 @keyframes chillin { from { opacity: 0; } to { opacity: 1; } }
 @keyframes chillhint { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }

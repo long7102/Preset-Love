@@ -880,7 +880,7 @@ export class Camera {
     if (run !== this.boothId) return;
     const params = this.effParams();
     const id = this.presetId;
-    const strip = await this.composeStrip(frames, this.boothIdx);
+    const strip = await this.composeStrip(frames, this.boothIdx, true);
     if (run !== this.boothId) return;
     if (!strip) {
       this.cancelBooth();
@@ -926,7 +926,7 @@ export class Camera {
   }
 
   /** Ghép 3–4 ảnh thành một tấm duy nhất. Mở màn chỉnh: đổi bố cục, kéo ảnh trong ô, phóng to. Trả null nếu quay lại. */
-  private composeStrip(frames: HTMLCanvasElement[], startIdx = 0): Promise<HTMLCanvasElement | null> {
+  private composeStrip(frames: HTMLCanvasElement[], startIdx = 0, retake = false): Promise<HTMLCanvasElement | null> {
     if (!frames.length) return Promise.resolve(null);
     const t = this.hooks.t;
     const n = frames.length;
@@ -1013,7 +1013,7 @@ export class Camera {
     actions.className = 'be-actions';
     const back = document.createElement('button');
     back.className = 'btn';
-    back.textContent = t('editBack');
+    back.textContent = t(retake ? 'editRetake' : 'editBack'); // chụp xong rồi quay lại thì phải chụp lại: nói rõ trên nút
     const done = document.createElement('button');
     done.className = 'btn primary';
     done.textContent = t('editDone');

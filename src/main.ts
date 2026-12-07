@@ -12,7 +12,7 @@ import { Collage } from './collage';
 import { drawStamp, stampReady } from './stamp';
 import { showSocial } from './social';
 import { extractLook } from './extract';
-import { BOOTH_TONES, FRAMES, FrameKind, TEXT_STYLES, TextStyle, drawBlend, drawFrame, formatDate, frameSpec, fxFontsReady, STYLE_FONT, textBox } from './fx';
+import { BOOTH_TONES, FRAMES, FrameKind, TEXT_STYLES, TextStyle, drawBlend, drawFrame, paintOuterCorners, formatDate, frameSpec, fxFontsReady, STYLE_FONT, textBox } from './fx';
 import { canisterSvg } from './film';
 import { isStandalone, showGuide } from './guide';
 import { markTourSeen, startTour, tourSeen } from './tour';
@@ -194,6 +194,7 @@ function paintFx(): void {
   fctx.setTransform(1, 0, 0, 1, 0, 0);
   fctx.clearRect(0, 0, fw, fh);
   fctx.scale(fw / Wt, fh / Ht);
+  paintOuterCorners(fctx, spec, Wt, Ht);
   drawFrame(fctx, spec, iw, ih, captionLines(), state.fx.tstyle, textAt());
   syncTextDrag();
   const bw = renderer.canvas.width;

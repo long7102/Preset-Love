@@ -167,6 +167,18 @@ function drawText(ctx: CanvasRenderingContext2D, spec: FrameSpec, w: number, h: 
   ctx.restore();
 }
 
+/** Tô trắng bốn góc ngoài bo tròn, giống ảnh xuất ra (JPEG không trong suốt), để xem trước khớp với ảnh lưu. */
+export function paintOuterCorners(ctx: CanvasRenderingContext2D, spec: FrameSpec, W: number, H: number): void {
+  if (!spec.outer) return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, W, H);
+  roundRectPath(ctx, 0, 0, W, H, spec.outer);
+  ctx.fillStyle = '#fff';
+  ctx.fill('evenodd');
+  ctx.restore();
+}
+
 /** Vẽ khung và chữ. ctx đã co giãn sao cho 1 đơn vị = 1 điểm ảnh gốc; ảnh nằm ở (spec.l, spec.t), kích thước w × h. */
 export function drawFrame(ctx: CanvasRenderingContext2D, spec: FrameSpec, w: number, h: number, lines: string[], style: TextStyle, at: TextAt | null = null): void {
   const W = w + spec.l + spec.r;

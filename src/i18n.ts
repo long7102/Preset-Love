@@ -102,6 +102,7 @@ const dict: Record<string, [string, string]> = {
   editFlip: ['Lật ảnh', 'Flip'],
   editSwap: ['Đổi chỗ', 'Swap'],
   editLight: ['Độ sáng ảnh đang chọn', 'Brightness of selected photo'],
+  editRetake: ['Chụp lại', 'Retake'],
   editBack: ['Quay lại', 'Back'],
   camShots: ['Số ảnh trong dải', 'Photos per strip'],
   shotsN: ['{n} ảnh', '{n} shots'],

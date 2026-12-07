@@ -141,26 +141,59 @@ export function openChill(): void {
     ctx.closePath();
   };
 
-  // Cây thông: các tầng tam giác chồng nhau, tô chuyển sắc để có khối
-  const pine = (x: number, base: number, h: number, sway: number, lit: string, dark: string): void => {
-    const w = h * 0.32;
+  // Cây thông: một đường viền liền, các tầng cành rủ xuống, mép lổm chổm không đều hai bên.
+  // Vẽ đường (chưa tô); tier càng nhiều càng mịn.
+  const conifer = (x: number, base: number, h: number, tiers: number, seed: number, sway: number): number => {
+    const w = h * 0.21;
+    const step = (h * 0.93) / tiers;
+    const tl: number[] = [];
+    const tr: number[] = [];
+    for (let k = 0; k < tiers; k++) {
+      const u = (k + 1) / tiers;
+      const ww = w * (0.3 + 0.85 * u);
+      tl.push(ww * (0.82 + 0.36 * hash(seed + k * 3.1)));
+      tr.push(ww * (0.82 + 0.36 * hash(seed + k * 3.1 + 70)));
+    }
+    const yk = (k: number): number => base - h + step * (k + 1) + h * 0.02;
+    const sx = (k: number): number => sway * (1 - (k + 1) / (tiers + 1));
+    ctx.beginPath();
+    ctx.moveTo(x + sway, base - h);
+    for (let k = 0; k < tiers; k++) {
+      const y = yk(k);
+      const px0 = k === 0 ? x + sway : x - tl[k - 1] * 0.4 + sx(k - 1);
+      const py0 = k === 0 ? base - h : yk(k - 1) - step * 0.14;
+      ctx.quadraticCurveTo(px0 - (tl[k] * 0.1), py0 + (y - py0) * 0.55, x - tl[k] + sx(k), y);
+      ctx.lineTo(x - tl[k] * 0.4 + sx(k), y - step * 0.14);
+    }
+    ctx.lineTo(x - w * 0.09, yk(tiers - 1) - step * 0.1);
+    ctx.lineTo(x - w * 0.09, base);
+    ctx.lineTo(x + w * 0.09, base);
+    ctx.lineTo(x + w * 0.09, yk(tiers - 1) - step * 0.1);
+    for (let k = tiers - 1; k >= 0; k--) {
+      const y = yk(k);
+      ctx.lineTo(x + tr[k] * 0.4 + sx(k), y - step * 0.14);
+      ctx.lineTo(x + tr[k] + sx(k), y);
+      const nx = k === 0 ? x + sway : x + tr[k - 1] * 0.4 + sx(k - 1);
+      const ny = k === 0 ? base - h : yk(k - 1) - step * 0.14;
+      ctx.quadraticCurveTo(nx + tr[k] * 0.1, ny + (y - ny) * 0.55, nx, ny);
+    }
+    ctx.closePath();
+    return w;
+  };
+  // Cây tiền cảnh: tô chuyển sắc (ngọn sáng, gốc tối) + mảng sáng phía nguồn sáng
+  const pine = (x: number, base: number, h: number, sway: number, lit: string, dark: string, lx: number, seed: number): void => {
+    const w = conifer(x, base, h, h > H * 0.15 ? 9 : 7, seed, sway);
     const gr = ctx.createLinearGradient(0, base - h, 0, base);
     gr.addColorStop(0, lit);
-    gr.addColorStop(0.5, dark);
+    gr.addColorStop(0.55, dark);
     gr.addColorStop(1, dark);
     ctx.fillStyle = gr;
-    ctx.beginPath();
-    for (let k = 0; k < 4; k++) {
-      const ty = base - h + (k * h) / 4.2;
-      const tw = w * (0.35 + k * 0.22);
-      const by = base - h + ((k + 1.6) * h) / 4.2;
-      const ox = sway * (1 - k / 5);
-      ctx.moveTo(x + ox, ty);
-      ctx.lineTo(x + tw + ox * 0.5, by);
-      ctx.lineTo(x - tw + ox * 0.5, by);
-      ctx.closePath();
-    }
-    ctx.rect(x - w * 0.06, base - h * 0.08, w * 0.12, h * 0.1);
+    ctx.fill();
+    const dir = lx > x ? 1 : -1;
+    const sd = ctx.createLinearGradient(x - w * dir * 0.2, 0, x + w * dir * 1.1, 0);
+    sd.addColorStop(0, rgba(sc.body, 0));
+    sd.addColorStop(1, rgba(sc.body, sc.night ? 0.2 : 0.22));
+    ctx.fillStyle = sd;
     ctx.fill();
   };
   const trees = [
@@ -391,11 +424,7 @@ export function openChill(): void {
           const hh = (i === 1 ? 7 : 12) * dpr * (0.6 + hash(j + i * 50));
           const xx = x + (hash(j + 9) - 0.5) * sp * 0.6;
           const yy = ridge(i, xx - offs[i]) + hh * 0.35;
-          ctx.beginPath();
-          ctx.moveTo(xx, yy - hh);
-          ctx.lineTo(xx + hh * 0.3, yy);
-          ctx.lineTo(xx - hh * 0.3, yy);
-          ctx.closePath();
+          conifer(xx, yy, hh * 1.7, i === 1 ? 3 : 4, j + i * 40, 0);
           ctx.fill();
         }
       }
@@ -471,7 +500,7 @@ export function openChill(): void {
     for (const tr of trees) {
       const left = tr.x < 0.5;
       const base = H * (left ? 0.93 - tr.x * 0.1 : 0.945 - (1 - tr.x) * 0.1);
-      pine(tr.x * W + fo * (0.8 + tr.h), base + offY(1.5), tr.h * H, Math.sin(time * 0.7 + tr.ph) * 1.6 * dpr, lit, sc.hills[3]);
+      pine(tr.x * W + fo * (0.8 + tr.h), base + offY(1.5), tr.h * H, Math.sin(time * 0.7 + tr.ph) * 1.6 * dpr, lit, sc.hills[3], bx, tr.ph * 10);
     }
 
     // Đom đóm / hạt sáng

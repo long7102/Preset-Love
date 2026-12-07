@@ -25,11 +25,25 @@ const SCENES: Record<string, Scene> = {
 
 let open = false;
 
-const rgba = (hex: string, a: number): string => {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
-};
 const TAU = Math.PI * 2;
+const rgb = (hex: string): [number, number, number] => {
+  const n = parseInt(hex.slice(1), 16);
+  return [n >> 16, (n >> 8) & 255, n & 255];
+};
+const rgba = (hex: string, a: number): string => {
+  const [r, g, b] = rgb(hex);
+  return `rgba(${r},${g},${b},${a})`;
+};
+const mix = (a: string, b: string, k: number): string => {
+  const x = rgb(a);
+  const y = rgb(b);
+  return `rgb(${Math.round(x[0] + (y[0] - x[0]) * k)},${Math.round(x[1] + (y[1] - x[1]) * k)},${Math.round(x[2] + (y[2] - x[2]) * k)})`;
+};
+// số ngẫu nhiên cố định theo chỉ số, để cây/đồi không nhảy giữa các khung hình
+const hash = (n: number): number => {
+  const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
 
 export function openChill(): void {
   if (open) return;
@@ -48,55 +62,93 @@ export function openChill(): void {
   const sc = SCENES[document.documentElement.dataset.theme ?? 'dark'] ?? SCENES.dark;
   const ctx = cv.getContext('2d')!;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const HZ0 = 0.66;
   let W = 0;
   let H = 0;
   let dpr = 1;
-  let HZ = 0; // đường chân trời (mặt hồ)
+  let HZ = 0;
 
   const rnd = (a: number, b: number): number => a + Math.random() * (b - a);
   const stars = Array.from({ length: 110 }, () => ({ x: Math.random(), y: Math.random() * 0.5, r: rnd(0.4, 1.5), ph: rnd(0, TAU), sp: rnd(0.5, 2) }));
   const clouds = Array.from({ length: 4 }, (_, i) => ({ x: Math.random(), y: 0.1 + i * 0.07 + rnd(0, 0.03), w: rnd(0.4, 0.75), v: rnd(0.004, 0.01), a: rnd(0.1, 0.2) }));
-  const motes = Array.from({ length: 22 }, () => ({ x: Math.random(), y: rnd(HZ0(), 1), r: rnd(1, 2.4), ph: rnd(0, TAU), sp: rnd(0.25, 0.7), v: rnd(0.004, 0.011) }));
+  const motes = Array.from({ length: 22 }, () => ({ x: Math.random(), y: rnd(HZ0, 1), r: rnd(1, 2.4), ph: rnd(0, TAU), sp: rnd(0.25, 0.7), v: rnd(0.004, 0.011) }));
   const birds = sc.night ? [] : Array.from({ length: 4 }, (_, i) => ({ x: rnd(-0.2, 1), y: 0.18 + i * 0.045 + rnd(0, 0.03), v: rnd(0.014, 0.024), ph: rnd(0, TAU), s: rnd(0.8, 1.3) }));
   let shoot: { x: number; y: number; vx: number; vy: number; life: number } | null = null;
   let nextShoot = rnd(4, 9);
-  function HZ0(): number { return 0.66; }
+
+  // Hạt nhiễu phủ lên toàn cảnh: mất cảm giác "vector phẳng", giống tranh sơn
+  const grain = document.createElement('canvas');
+  grain.width = grain.height = 128;
+  {
+    const gc = grain.getContext('2d')!;
+    const id = gc.createImageData(128, 128);
+    for (let i = 0; i < id.data.length; i += 4) {
+      const v = Math.random() * 255;
+      id.data[i] = id.data[i + 1] = id.data[i + 2] = v;
+      id.data[i + 3] = 255;
+    }
+    gc.putImageData(id, 0, 0);
+  }
+
+  // Thị sai: chuột / nghiêng máy dịch các lớp xa gần lệch nhau
+  let tx = 0;
+  let ty = 0;
+  let px = 0;
+  let py = 0;
+  const onMove = (e: PointerEvent): void => {
+    const r = root.getBoundingClientRect();
+    tx = ((e.clientX - r.left) / r.width - 0.5) * 2;
+    ty = ((e.clientY - r.top) / r.height - 0.5) * 2;
+  };
+  const onTilt = (e: DeviceOrientationEvent): void => {
+    if (e.gamma == null || e.beta == null) return;
+    tx = Math.max(-1, Math.min(1, e.gamma / 25));
+    ty = Math.max(-1, Math.min(1, (e.beta - 50) / 25));
+  };
+  root.addEventListener('pointermove', onMove);
+  addEventListener('deviceorientation', onTilt);
 
   const resize = (): void => {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = cv.width = Math.round(root.clientWidth * dpr);
     H = cv.height = Math.round(root.clientHeight * dpr);
-    HZ = H * HZ0();
+    HZ = H * HZ0;
   };
   resize();
   addEventListener('resize', resize);
 
-  // Dãy núi: đỉnh nhọn kiểu 1-|sin|, trộn thêm sóng mượt; ba lớp xa → gần
+  // Dãy núi: đỉnh nhọn kiểu 1-|sin|, trộn thêm sóng mượt; ba lớp xa → gần. Đứng yên, chỉ thị sai làm chúng dịch.
   const MT = [
-    { h: 0.2, f: 1.1, ph: 0.6, sp: 0.0025 },
-    { h: 0.15, f: 1.7, ph: 2.4, sp: 0.004 },
-    { h: 0.1, f: 2.5, ph: 4.4, sp: 0.006 },
+    { h: 0.2, f: 1.1, ph: 0.6, d: 0.35 },
+    { h: 0.15, f: 1.7, ph: 2.4, d: 0.6 },
+    { h: 0.1, f: 2.5, ph: 4.4, d: 0.95 },
   ];
-  const ridge = (i: number, x: number, time: number): number => {
+  const ridge = (i: number, x: number): number => {
     const m = MT[i];
-    const p = (x / W) * Math.PI * m.f + m.ph + time * m.sp;
+    const p = (x / W) * Math.PI * m.f + m.ph;
     const v = 0.55 * (1 - Math.abs(Math.sin(p))) + 0.3 * (0.5 + 0.5 * Math.sin(p * 2.7 + 1.3)) + 0.15 * (0.5 + 0.5 * Math.sin(p * 6.1));
     return HZ - H * m.h * v - H * 0.015;
   };
-  const mtPath = (i: number, time: number, step: number, mirror: boolean): void => {
+  let offs: number[] = [0, 0, 0];
+  const mtPath = (i: number, step: number, mirror: boolean): void => {
     ctx.beginPath();
-    ctx.moveTo(0, HZ);
-    for (let x = 0; x <= W + step; x += step) {
-      const y = ridge(i, x, time);
+    ctx.moveTo(-step * 2, HZ);
+    for (let x = -step * 2; x <= W + step * 2; x += step) {
+      const y = ridge(i, x - offs[i]);
       ctx.lineTo(x, mirror ? HZ + (HZ - y) : y);
     }
-    ctx.lineTo(W, HZ);
+    ctx.lineTo(W + step * 2, HZ);
     ctx.closePath();
   };
 
-  // Cây thông: các tầng tam giác chồng nhau
-  const pine = (x: number, base: number, h: number, sway: number): void => {
+  // Cây thông: các tầng tam giác chồng nhau, tô chuyển sắc để có khối
+  const pine = (x: number, base: number, h: number, sway: number, lit: string, dark: string): void => {
     const w = h * 0.32;
+    const gr = ctx.createLinearGradient(0, base - h, 0, base);
+    gr.addColorStop(0, lit);
+    gr.addColorStop(0.5, dark);
+    gr.addColorStop(1, dark);
+    ctx.fillStyle = gr;
     ctx.beginPath();
     for (let k = 0; k < 4; k++) {
       const ty = base - h + (k * h) / 4.2;
@@ -123,8 +175,15 @@ export function openChill(): void {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     if (!still) time += dt;
+    px += (tx - px) * Math.min(1, dt * 3);
+    py += (ty - py) * Math.min(1, dt * 3);
     const m = Math.min(W, H);
     const step = Math.max(5, Math.round(W / 110));
+    // độ lệch mỗi lớp = thị sai theo tay/nghiêng + một nhịp đung đưa rất nhẹ tự động
+    const sway = still ? 0 : Math.sin(time * 0.25);
+    const off = (d: number): number => (px * 0.03 + sway * 0.008) * W * d;
+    const offY = (d: number): number => py * 0.008 * H * d;
+    offs = MT.map((mm) => off(mm.d));
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
 
@@ -136,19 +195,21 @@ export function openChill(): void {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
 
+    const skyX = off(0.08);
     if (sc.night) {
       for (const s of stars) {
         const tw = 0.5 + 0.5 * Math.sin(time * s.sp + s.ph);
         ctx.fillStyle = rgba('#ffffff', 0.2 + 0.7 * tw);
         ctx.beginPath();
-        ctx.arc(s.x * W, s.y * HZ, s.r * dpr * (0.8 + 0.4 * tw), 0, TAU);
+        ctx.arc(s.x * W + skyX, s.y * HZ, s.r * dpr * (0.8 + 0.4 * tw), 0, TAU);
         ctx.fill();
       }
     }
 
-    // Cực quang: ba dải sáng uốn lượn, cộng sáng lên nền trời
+    // Cực quang
     if (sc.aurora) {
       ctx.globalCompositeOperation = 'lighter';
+      const ax = off(0.15);
       for (let r = 0; r < 3; r++) {
         const top = HZ * (0.16 + r * 0.07);
         const hgt = HZ * (0.22 - r * 0.03);
@@ -160,13 +221,12 @@ export function openChill(): void {
         ctx.beginPath();
         for (let x = 0; x <= W + step * 3; x += step * 3) {
           const y = top + Math.sin(x / W * 5 + time * 0.25 + r * 2) * HZ * 0.05 + Math.sin(x / W * 11 - time * 0.4 + r) * HZ * 0.018;
-          if (x === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
+          if (x === 0) ctx.moveTo(x + ax, y);
+          else ctx.lineTo(x + ax, y);
         }
         for (let x = W + step * 3; x >= 0; x -= step * 3) {
           const k = 0.7 + 0.3 * Math.sin(x / W * 7 + time * 0.3 + r * 3);
-          const y = top + hgt * k + Math.sin(x / W * 5 + time * 0.25 + r * 2) * HZ * 0.05;
-          ctx.lineTo(x, y);
+          ctx.lineTo(x + ax, top + hgt * k + Math.sin(x / W * 5 + time * 0.25 + r * 2) * HZ * 0.05);
         }
         ctx.closePath();
         ctx.fill();
@@ -182,20 +242,36 @@ export function openChill(): void {
     ctx.fillRect(0, 0, W, HZ);
 
     // Mặt trăng / mặt trời
-    const bx = W * 0.7;
-    const by = HZ * (0.4 + 0.008 * Math.sin(time * 0.25));
+    const bx = W * 0.7 + off(0.12);
+    const by = HZ * (0.4 + 0.008 * Math.sin(time * 0.25)) + offY(0.1);
     const br = m * 0.065;
     rg = ctx.createRadialGradient(bx, by, br * 0.5, bx, by, br * 8);
     rg.addColorStop(0, rgba(sc.glow, sc.night ? 0.3 : 0.55));
     rg.addColorStop(1, rgba(sc.glow, 0));
     ctx.fillStyle = rg;
     ctx.fillRect(0, 0, W, HZ);
+    // Tia sáng xiên từ nguồn sáng xuống núi
+    ctx.globalCompositeOperation = 'lighter';
+    for (let k = 0; k < 5; k++) {
+      const ang = Math.PI / 2 + (k - 2) * 0.26 + Math.sin(time * 0.15 + k) * 0.03;
+      const len = HZ * 1.1;
+      const rg2 = ctx.createLinearGradient(bx, by, bx + Math.cos(ang) * len, by + Math.sin(ang) * len);
+      rg2.addColorStop(0, rgba(sc.body, sc.night ? 0.028 : 0.04));
+      rg2.addColorStop(1, rgba(sc.body, 0));
+      ctx.fillStyle = rg2;
+      ctx.beginPath();
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx + Math.cos(ang - 0.05) * len, by + Math.sin(ang - 0.05) * len);
+      ctx.lineTo(bx + Math.cos(ang + 0.05) * len, by + Math.sin(ang + 0.05) * len);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = sc.body;
     ctx.beginPath();
     ctx.arc(bx, by, br, 0, TAU);
     ctx.fill();
     if (sc.night) {
-      // vài mảng tối nhẹ trên mặt trăng
       ctx.fillStyle = rgba(sc.sky[1], 0.12);
       for (const [dx, dy, rr] of [[-0.3, -0.2, 0.28], [0.25, 0.1, 0.2], [-0.05, 0.4, 0.16]]) {
         ctx.beginPath();
@@ -205,11 +281,12 @@ export function openChill(): void {
     }
 
     // Mây trôi
+    const cx0 = off(0.2);
     for (const c of clouds) {
       if (!still) c.x += c.v * dt;
       if (c.x > 1.5) c.x = -0.6;
       const cw = c.w * W;
-      const cx = c.x * W;
+      const cx = c.x * W + cx0;
       const cy = c.y * H;
       for (let k = 0; k < 3; k++) {
         const ox = (k - 1) * cw * 0.28;
@@ -271,41 +348,92 @@ export function openChill(): void {
       }
     }
 
-    // Núi xa → gần, phủ sương nhạt ở chân
+    // Núi xa → gần. Mỗi lớp: tô chuyển sắc (đỉnh sáng, chân chìm vào sương), mặt hướng sáng,
+    // viền sáng dọc sống núi, và rừng thông nhỏ dọc đỉnh ở hai lớp gần.
     for (let i = 0; i < 3; i++) {
-      ctx.fillStyle = sc.hills[i];
-      mtPath(i, time, step, false);
-      ctx.fill();
       const top = HZ - H * MT[i].h;
+      const fog = [0.55, 0.32, 0.16][i];
+      const base = sc.hills[i];
       const fg = ctx.createLinearGradient(0, top, 0, HZ);
-      fg.addColorStop(0, rgba(sc.glow, 0));
-      fg.addColorStop(1, rgba(sc.glow, sc.night ? 0.16 : 0.28));
+      fg.addColorStop(0, base);
+      fg.addColorStop(1, mix(base, sc.sky[2], fog));
       ctx.fillStyle = fg;
-      mtPath(i, time, step, false);
+      mtPath(i, step, false);
       ctx.fill();
+      // mặt hướng về nguồn sáng
+      const hl = ctx.createLinearGradient(bx - W * 0.55, 0, bx + W * 0.55, 0);
+      hl.addColorStop(0, rgba(sc.body, 0));
+      hl.addColorStop(0.5, rgba(sc.body, sc.night ? 0.12 : 0.16));
+      hl.addColorStop(1, rgba(sc.body, 0));
+      ctx.fillStyle = hl;
+      mtPath(i, step, false);
+      ctx.fill();
+      // viền sáng sống núi
+      ctx.lineWidth = 1.4 * dpr;
+      ctx.lineJoin = 'round';
+      const rl = ctx.createLinearGradient(bx - W * 0.6, 0, bx + W * 0.6, 0);
+      rl.addColorStop(0, rgba(sc.body, 0));
+      rl.addColorStop(0.5, rgba(sc.body, sc.night ? 0.32 - i * 0.08 : 0.4 - i * 0.1));
+      rl.addColorStop(1, rgba(sc.body, 0));
+      ctx.strokeStyle = rl;
+      ctx.beginPath();
+      for (let x = -step * 2; x <= W + step * 2; x += step) {
+        const y = ridge(i, x - offs[i]);
+        if (x === -step * 2) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      if (i >= 1) {
+        ctx.fillStyle = mix(base, '#000000', 0.18 + i * 0.05);
+        const sp = (i === 1 ? 11 : 8) * dpr;
+        for (let x = -sp; x <= W + sp; x += sp) {
+          const j = Math.round((x - offs[i]) / sp);
+          const hh = (i === 1 ? 7 : 12) * dpr * (0.6 + hash(j + i * 50));
+          const xx = x + (hash(j + 9) - 0.5) * sp * 0.6;
+          const yy = ridge(i, xx - offs[i]) + hh * 0.35;
+          ctx.beginPath();
+          ctx.moveTo(xx, yy - hh);
+          ctx.lineTo(xx + hh * 0.3, yy);
+          ctx.lineTo(xx - hh * 0.3, yy);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+      // sương mỏng trôi ngang giữa các lớp
+      const fy = HZ - H * MT[i].h * 0.18;
+      const fxp = ((time * 0.012 * (i + 1) + i * 0.37) % 1.6 - 0.3) * W;
+      const fgx = ctx.createRadialGradient(fxp, fy, 0, fxp, fy, W * 0.55);
+      fgx.addColorStop(0, rgba(sc.glow, sc.night ? 0.1 : 0.2));
+      fgx.addColorStop(1, rgba(sc.glow, 0));
+      ctx.save();
+      ctx.translate(0, fy);
+      ctx.scale(1, 0.14);
+      ctx.translate(0, -fy);
+      ctx.fillStyle = fgx;
+      ctx.fillRect(0, fy - W, W, W * 2);
+      ctx.restore();
     }
 
-    // Mặt hồ: nền chuyển sắc, phản chiếu núi, cột sáng của trăng, gợn nước
+    // Mặt hồ: nền chuyển sắc, phản chiếu núi (mờ dần), cột sáng của trăng, gợn nước
     const lg = ctx.createLinearGradient(0, HZ, 0, H);
     lg.addColorStop(0, sc.sky[2]);
     lg.addColorStop(0.5, sc.sky[1]);
     lg.addColorStop(1, sc.hills[3]);
     ctx.fillStyle = lg;
     ctx.fillRect(0, HZ, W, H - HZ);
-    ctx.globalAlpha = 0.55;
     for (let i = 2; i >= 0; i--) {
-      ctx.fillStyle = sc.hills[i];
-      mtPath(i, time, step, true);
+      const rf = ctx.createLinearGradient(0, HZ, 0, HZ + H * MT[i].h);
+      rf.addColorStop(0, rgba(sc.hills[i], 0.7));
+      rf.addColorStop(1, rgba(sc.hills[i], 0));
+      ctx.fillStyle = rf;
+      mtPath(i, step, true);
       ctx.fill();
     }
-    ctx.globalAlpha = 1;
-    // lớp tối dần xuống đáy hồ
     const dg = ctx.createLinearGradient(0, HZ, 0, H);
     dg.addColorStop(0, 'rgba(0,0,0,0)');
     dg.addColorStop(1, rgba(sc.hills[3], 0.75));
     ctx.fillStyle = dg;
     ctx.fillRect(0, HZ, W, H - HZ);
-    // cột sáng phản chiếu + gợn nước
     const lakeH = H - HZ;
     for (let k = 0; k < 46; k++) {
       const u = (k + 1) / 46;
@@ -321,24 +449,29 @@ export function openChill(): void {
       ctx.fillRect(rx + Math.sin(time * 0.3 + k) * 8 * dpr, y + 3 * dpr, rw, Math.max(1, dpr));
     }
 
-    // Bờ gần với cây thông (hình bóng) ở hai góc
-    ctx.fillStyle = sc.hills[3];
+    // Tiền cảnh: bờ đất và cây thông to, dịch mạnh nhất, tô chuyển sắc có viền sáng
+    const fo = off(1.9);
+    const lit = mix(sc.hills[3], sc.body, sc.night ? 0.2 : 0.14);
+    const sg = ctx.createLinearGradient(0, H * 0.84, 0, H);
+    sg.addColorStop(0, mix(sc.hills[3], sc.hills[2], 0.35));
+    sg.addColorStop(1, sc.hills[3]);
+    ctx.fillStyle = sg;
     ctx.beginPath();
-    ctx.moveTo(0, H);
-    ctx.lineTo(0, H * 0.9);
-    ctx.quadraticCurveTo(W * 0.18, H * 0.86, W * 0.34, H * 0.97);
-    ctx.lineTo(W * 0.34, H);
+    ctx.moveTo(-W * 0.1 + fo, H);
+    ctx.lineTo(-W * 0.1 + fo, H * 0.9);
+    ctx.quadraticCurveTo(W * 0.18 + fo, H * 0.86, W * 0.34 + fo, H * 0.97);
+    ctx.lineTo(W * 0.34 + fo, H);
     ctx.closePath();
-    ctx.moveTo(W, H);
-    ctx.lineTo(W, H * 0.92);
-    ctx.quadraticCurveTo(W * 0.86, H * 0.89, W * 0.7, H * 0.99);
-    ctx.lineTo(W * 0.7, H);
+    ctx.moveTo(W * 1.1 + fo, H);
+    ctx.lineTo(W * 1.1 + fo, H * 0.92);
+    ctx.quadraticCurveTo(W * 0.86 + fo, H * 0.89, W * 0.7 + fo, H * 0.99);
+    ctx.lineTo(W * 0.7 + fo, H);
     ctx.closePath();
     ctx.fill();
     for (const tr of trees) {
       const left = tr.x < 0.5;
       const base = H * (left ? 0.93 - tr.x * 0.1 : 0.945 - (1 - tr.x) * 0.1);
-      pine(tr.x * W, base, tr.h * H, Math.sin(time * 0.7 + tr.ph) * 1.6 * dpr);
+      pine(tr.x * W + fo * (0.8 + tr.h), base + offY(1.5), tr.h * H, Math.sin(time * 0.7 + tr.ph) * 1.6 * dpr, lit, sc.hills[3]);
     }
 
     // Đom đóm / hạt sáng
@@ -348,21 +481,30 @@ export function openChill(): void {
       const y = f.y * H;
       const a = (0.3 + 0.7 * (0.5 + 0.5 * Math.sin(time * f.sp * 2 + f.ph))) * Math.min(1, (f.y - 0.4) * 4);
       const r = f.r * dpr;
-      const fg = ctx.createRadialGradient(x, y, 0, x, y, r * 6);
-      fg.addColorStop(0, rgba(sc.mote, a * (sc.night ? 0.95 : 0.7)));
-      fg.addColorStop(1, rgba(sc.mote, 0));
-      ctx.fillStyle = fg;
+      const fgl = ctx.createRadialGradient(x, y, 0, x, y, r * 6);
+      fgl.addColorStop(0, rgba(sc.mote, a * (sc.night ? 0.95 : 0.7)));
+      fgl.addColorStop(1, rgba(sc.mote, 0));
+      ctx.fillStyle = fgl;
       ctx.beginPath();
       ctx.arc(x, y, r * 6, 0, TAU);
       ctx.fill();
     }
 
-    // Viền tối nhẹ cho có chiều sâu
+    // Viền tối nhẹ + hạt nhiễu
     const vg = ctx.createRadialGradient(W / 2, H / 2, m * 0.45, W / 2, H / 2, Math.max(W, H) * 0.8);
     vg.addColorStop(0, 'rgba(0,0,0,0)');
     vg.addColorStop(1, `rgba(0,0,0,${sc.night ? 0.32 : 0.1})`);
     ctx.fillStyle = vg;
     ctx.fillRect(0, 0, W, H);
+    const pat = ctx.createPattern(grain, 'repeat');
+    if (pat) {
+      ctx.globalAlpha = sc.night ? 0.05 : 0.04;
+      ctx.globalCompositeOperation = 'overlay';
+      ctx.fillStyle = pat;
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+    }
 
     if (!still) raf = requestAnimationFrame(frame);
   };
@@ -377,6 +519,7 @@ export function openChill(): void {
     open = false;
     cancelAnimationFrame(raf);
     removeEventListener('resize', resize);
+    removeEventListener('deviceorientation', onTilt);
     removeEventListener('keydown', onKey);
     document.removeEventListener('visibilitychange', onVis);
     void lock?.release().catch(() => undefined);

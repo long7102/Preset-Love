@@ -1056,15 +1056,3 @@ html, body { max-width: 100%; overflow-x: hidden; overscroll-behavior-x: none; }
 .tool-pill { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--card-muted); color: var(--card-ink); font-size: 14px; font-weight: 600; }
 .tool-pill svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
-/* Hình nền chill: ẩn hết giao diện, chỉ còn nền động */
-#chill { position: fixed; inset: 0; z-index: 90; background: #04060f; cursor: pointer; animation: chillin 0.6s ease; }
-#chill video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.8s ease; }
-#chill video.ready { opacity: 1; }
-#chill canvas, #chill > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-#chill .chill-hint { position: absolute; left: 0; right: 0; bottom: calc(28px + env(safe-area-inset-bottom)); text-align: center; font-size: 13px; color: rgba(255,255,255,0.85); text-shadow: 0 1px 6px rgba(0,0,0,0.55); animation: chillhint 4.5s ease forwards; pointer-events: none; }
-@keyframes chillin { from { opacity: 0; } to { opacity: 1; } }
-@keyframes chillhint { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
-#chill .chill-ctl { position: absolute; right: calc(16px + env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom)); display: flex; gap: 10px; }
-#chill .chill-snd { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: rgba(255,255,255,0.8); background: rgba(70,40,55,0.35); border: 1px solid rgba(255,255,255,0.3); backdrop-filter: blur(6px); }
-#chill .chill-snd svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-#chill .chill-snd.on { color: #fff; background: rgba(255,170,130,0.5); }

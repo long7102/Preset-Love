@@ -19,32 +19,9 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-// Video: Safari luôn hỏi theo từng đoạn (Range) và không chấp nhận trả cả file, nên cắt đoạn từ bản cache
-async function rangeFromCache(req) {
-  const hit = await caches.match(req.url);
-  if (!hit) return fetch(req);
-  const buf = await hit.arrayBuffer();
-  const m = /bytes=(\d*)-(\d*)/.exec(req.headers.get('range') || '');
-  const start = m && m[1] ? Number(m[1]) : 0;
-  const end = m && m[2] ? Math.min(Number(m[2]), buf.byteLength - 1) : buf.byteLength - 1;
-  return new Response(buf.slice(start, end + 1), {
-    status: 206,
-    statusText: 'Partial Content',
-    headers: {
-      'Content-Type': hit.headers.get('Content-Type') || 'video/mp4',
-      'Content-Range': 'bytes ' + start + '-' + end + '/' + buf.byteLength,
-      'Content-Length': String(end - start + 1),
-    },
-  });
-}
-
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
-  if (req.headers.has('range')) {
-    e.respondWith(rangeFromCache(req));
-    return;
-  }
   // File trong /assets/ có mã băm trong tên (đổi nội dung là đổi tên) nên có cache là dùng luôn, khỏi tải lại mỗi lần mở app
   const immutable = new URL(req.url).pathname.includes('/assets/');
   e.respondWith(

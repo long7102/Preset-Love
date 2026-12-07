@@ -12,7 +12,6 @@ import { Collage } from './collage';
 import { drawStamp, stampReady } from './stamp';
 import { showSocial } from './social';
 import { extractLook } from './extract';
-import { openChill } from './chill';
 import { BOOTH_TONES, FRAMES, FrameKind, TEXT_STYLES, TextStyle, drawBlend, drawFrame, paintOuterCorners, formatDate, frameSpec, fxFontsReady, STYLE_FONT, textBox } from './fx';
 import { canisterSvg } from './film';
 import { isStandalone, showGuide } from './guide';
@@ -2381,8 +2380,6 @@ function cycleTheme(): void {
 }
 $('btnTheme').addEventListener('click', cycleTheme);
 $('btnThemeHome').addEventListener('click', cycleTheme);
-$('btnChill').addEventListener('click', openChill);
-$('btnChillHome').addEventListener('click', openChill);
 $('btnLang').addEventListener('click', () => {
   setLang(getLang() === 'vi' ? 'en' : 'vi');
   applyLang();

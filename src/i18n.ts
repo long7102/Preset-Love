@@ -299,6 +299,7 @@ const dict: Record<string, [string, string]> = {
   themeAzure: ['Giao diện xanh kem', 'Blue & cream theme'],
   themeEmber: ['Giao diện than ấm', 'Ember theme'],
   themeMidnight: ['Giao diện xanh đêm', 'Midnight theme'],
+  themePick: ['Màu giao diện', 'Colour theme'],
   themeDark: ['Giao diện tối', 'Dark theme'],
   'tour.p.exposure': ['Lượng ánh sáng của cả bức ảnh.\nKéo phải: ảnh sáng hơn, quá tay thì vùng sáng bị cháy mất chi tiết. Kéo trái: ảnh tối, trầm hơn.', 'How much light the whole photo has.\nRight: brighter, too much blows out highlights. Left: darker, moodier.'],
   'tour.p.contrast': ['Độ chênh giữa chỗ sáng và chỗ tối.\nTăng: ảnh đậm, nổi khối, gắt hơn. Giảm: ảnh phẳng, mềm, nhẹ nhàng.', 'The gap between bright and dark areas.\nMore: punchy, bold, harsh. Less: flat, soft, gentle.'],

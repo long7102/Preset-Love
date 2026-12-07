@@ -195,7 +195,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
   height: 50px;
   padding: 0 16px;
 }
-.brand { justify-self: center; font-family: 'Playfair Display', Georgia, serif; font-size: 19px; font-weight: 700; letter-spacing: -0.01em; color: var(--head); white-space: nowrap; } /* taste-skill-ignore */
+.brand { justify-self: center; font-family: var(--brand-font, 'Playfair Display', Georgia, serif); font-size: var(--brand-size, 19px); font-weight: var(--brand-weight, 700); font-style: var(--brand-style, normal); letter-spacing: var(--brand-track, -0.01em); color: var(--head); white-space: nowrap; } /* taste-skill-ignore */
 .top-left { display: flex; align-items: center; justify-self: start; }
 .top-actions { display: flex; align-items: center; justify-self: end; gap: 2px; }
 .link { padding: 10px 10px; color: var(--muted); font-size: 14px; }
@@ -843,7 +843,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 #splash .sp-frame, #splash .sp-heart { stroke-dasharray: 1; stroke-dashoffset: 1; animation: spdraw 1s cubic-bezier(0.65, 0, 0.35, 1) forwards; }
 #splash .sp-frame2 { stroke-width: 0.9; opacity: 0.55; animation-delay: 0.15s; }
 #splash .sp-heart { animation-delay: 0.4s; }
-#splash .sp-name { font-family: 'Playfair Display', Georgia, serif; font-size: 28px; font-weight: 700; font-style: normal; letter-spacing: 0.01em; opacity: 0; animation: spname 0.6s ease 1s forwards; }
+#splash .sp-name { font-family: var(--brand-font, 'Playfair Display', Georgia, serif); font-size: calc(var(--brand-size, 19px) * 1.5); font-weight: var(--brand-weight, 700); font-style: var(--brand-style, normal); letter-spacing: var(--brand-track, 0.01em); opacity: 0; animation: spname 0.6s ease 1s forwards; }
 /* thanh tiến độ: nét mực vẽ tay, đầu tròn, ruột gạch chéo như khắc in */
 #splash .sp-load { width: min(230px, 62vw); margin-top: 8px; }
 #splash .sp-track { position: relative; height: 20px; border: 2px solid var(--head); border-radius: 11px 9px 10px 8px / 9px 11px 8px 10px; padding: 2px; box-sizing: border-box; overflow: hidden; transform: rotate(-0.6deg); }
@@ -1021,3 +1021,39 @@ html, body { max-width: 100%; overflow-x: hidden; overscroll-behavior-x: none; }
 #textBox.flip .tb-rot { right: auto; left: -40px; }
 #textBox.flip .tb-move { right: auto; left: -74px; }
 #textBox .tb-del { right: auto; left: 0; top: -38px; margin-top: 0; width: 24px; height: 24px; font-size: 12px; }
+
+/* Mỗi giao diện có nét riêng: chữ, độ bo, hình khi mở app và thanh tải */
+:root[data-theme='cream'] { --radius: 16px; --brand-font: 'Patrick Hand', 'Archivo Variable', sans-serif; --brand-weight: 400; --brand-size: 23px; --brand-track: 0; }
+:root[data-theme='clay'] { --radius: 4px; --brand-style: italic; }
+:root[data-theme='azure'] { --radius: 20px; --brand-font: 'Archivo Variable', system-ui, sans-serif; --brand-weight: 800; --brand-size: 17px; --brand-track: 0.08em; }
+:root[data-theme='ember'] { --radius: 8px; --brand-font: 'Dancing Script', cursive; --brand-weight: 700; --brand-size: 26px; --brand-track: 0; }
+:root[data-theme='midnight'] { --radius: 12px; --brand-font: 'Cormorant Garamond', Georgia, serif; --brand-weight: 300; --brand-style: italic; --brand-size: 24px; --brand-track: 0.02em; }
+
+#splash .sp-mark { display: none; }
+:root:not([data-theme]) #splash .sp-mark[data-m='heart'],
+:root[data-theme='cream'] #splash .sp-mark[data-m='camera'],
+:root[data-theme='clay'] #splash .sp-mark[data-m='album'],
+:root[data-theme='azure'] #splash .sp-mark[data-m='gallery'],
+:root[data-theme='ember'] #splash .sp-mark[data-m='polaroid'],
+:root[data-theme='midnight'] #splash .sp-mark[data-m='film'] { display: block; }
+
+/* Thanh tải theo giao diện */
+:root[data-theme='cream'] #splash .sp-track { border-radius: 999px; transform: none; height: 18px; }
+:root[data-theme='cream'] #splash .sp-fill { border-radius: 999px; background-image: none; animation: none; }
+:root[data-theme='clay'] #splash .sp-track { height: 4px; border: 0; background: var(--line); border-radius: 2px; padding: 0; transform: none; overflow: visible; }
+:root[data-theme='clay'] #splash .sp-fill { border-radius: 2px; background-image: none; animation: none; position: relative; }
+:root[data-theme='clay'] #splash .sp-fill::after { content: ''; position: absolute; right: -6px; top: -4px; width: 12px; height: 12px; border-radius: 50%; background: var(--amber); }
+:root[data-theme='azure'] #splash .sp-track { border-radius: 3px; transform: none; padding: 3px; }
+:root[data-theme='azure'] #splash .sp-fill { border-radius: 0; background-image: repeating-linear-gradient(90deg, var(--amber) 0 12px, transparent 12px 16px); animation: none; }
+:root[data-theme='ember'] #splash .sp-track { border: 0; background: rgba(255, 255, 255, 0.08); transform: none; border-radius: 10px; }
+:root[data-theme='ember'] #splash .sp-fill { background-image: linear-gradient(90deg, #a8512f, #d97757 60%, #f2b27a); animation: none; box-shadow: 0 0 14px rgba(217, 119, 87, 0.6); }
+:root[data-theme='midnight'] #splash .sp-track { height: 3px; border: 0; background: rgba(255, 255, 255, 0.12); transform: none; border-radius: 2px; padding: 0; overflow: visible; }
+:root[data-theme='midnight'] #splash .sp-fill { border-radius: 2px; background-image: none; animation: none; box-shadow: 0 0 12px var(--amber); position: relative; }
+:root[data-theme='midnight'] #splash .sp-fill::after { content: '✦'; position: absolute; right: -8px; top: -9px; color: var(--amber); font-size: 14px; line-height: 1; }
+
+/* Chọn giao diện ngay ở màn hình chính */
+.theme-row { display: flex; justify-content: center; gap: 12px; margin: 18px 0 4px; flex-wrap: wrap; }
+.theme-dot { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--card-muted); position: relative; overflow: hidden; padding: 0; }
+.theme-dot i { position: absolute; inset: 0; }
+.theme-dot.active { outline: 2.5px solid var(--amber); outline-offset: 2px; }
+.theme-name { width: 100%; text-align: center; font-size: 13px; color: var(--card-muted); margin: 0; }

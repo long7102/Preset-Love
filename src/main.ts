@@ -2348,14 +2348,15 @@ function applyLang(): void {
   document.title = 'Preset Love';
   $('btnLang').textContent = getLang().toUpperCase();
   showTab(state.tab);
+  if (typeof renderThemeRow === 'function') renderThemeRow();
 }
-const THEMES: { id: string; bg: string; key: string }[] = [
-  { id: 'dark', bg: '#000000', key: 'themeDark' },
-  { id: 'cream', bg: '#e3d9c2', key: 'themeCream' },
-  { id: 'clay', bg: '#f0eee6', key: 'themeClay' },
-  { id: 'azure', bg: '#f6f2e8', key: 'themeAzure' },
-  { id: 'ember', bg: '#262624', key: 'themeEmber' },
-  { id: 'midnight', bg: '#0a1224', key: 'themeMidnight' },
+const THEMES: { id: string; bg: string; ac: string; key: string }[] = [
+  { id: 'dark', ac: '#f2b705', bg: '#000000', key: 'themeDark' },
+  { id: 'cream', ac: '#a46800', bg: '#e3d9c2', key: 'themeCream' },
+  { id: 'clay', ac: '#b4492a', bg: '#f0eee6', key: 'themeClay' },
+  { id: 'azure', ac: '#2b5fb0', bg: '#f6f2e8', key: 'themeAzure' },
+  { id: 'ember', ac: '#d97757', bg: '#262624', key: 'themeEmber' },
+  { id: 'midnight', ac: '#f6b26b', bg: '#0a1224', key: 'themeMidnight' },
 ];
 function applyTheme(id: string): void {
   const th = THEMES.find((x) => x.id === id) ?? THEMES[0];
@@ -2363,6 +2364,23 @@ function applyTheme(id: string): void {
   else document.documentElement.dataset.theme = th.id;
   document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = th.bg;
   try { localStorage.setItem('pl.theme', th.id); } catch { /* chế độ riêng tư */ }
+  renderThemeRow();
+}
+/** Hàng chấm màu chọn giao diện ở màn hình chính. */
+function renderThemeRow(): void {
+  const row = $('themeRow');
+  const cur = document.documentElement.dataset.theme ?? 'dark';
+  row.textContent = '';
+  for (const th of THEMES) {
+    const b = h('button', 'theme-dot' + (th.id === cur ? ' active' : ''));
+    const fill = document.createElement('i');
+    fill.style.background = `linear-gradient(135deg, ${th.bg} 50%, ${th.ac} 50%)`;
+    b.append(fill);
+    b.setAttribute('aria-label', t(th.key));
+    b.addEventListener('click', () => { applyTheme(th.id); toast(t(th.key)); });
+    row.append(b);
+  }
+  row.append(h('p', 'theme-name', t((THEMES.find((x) => x.id === cur) ?? THEMES[0]).key)));
 }
 $('btnTheme').addEventListener('click', () => {
   const cur = THEMES.findIndex((x) => x.id === (document.documentElement.dataset.theme ?? 'dark'));
@@ -2376,6 +2394,7 @@ $('btnLang').addEventListener('click', () => {
 });
 setLang(getLang());
 applyLang();
+renderThemeRow();
 
 
 

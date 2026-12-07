@@ -914,7 +914,6 @@ function syncPickLock(): void {
 }
 function showTab(id: string): void {
   state.tab = id;
-  if (id !== 'frame') moveText = false;
   syncTextDrag();
   if (id === 'tone' && !pickUnlocked) { pickUnlocked = true; syncPickLock(); }
   buildTabs();
@@ -997,7 +996,6 @@ function tabHsl(): void {
 
 // Chỉnh chữ trên ảnh như một hộp chọn: kéo thân hộp để dời, kéo góc để to nhỏ, nút xoay, nút dời.
 // Hai ngón chụm/xoay ở bất kỳ đâu cũng được; trên máy tính cuộn chuột đổi cỡ, Shift + cuộn xoay.
-let moveText = false;
 const textDrag = document.createElement('div');
 textDrag.id = 'textDrag';
 const tbox = document.createElement('div');
@@ -1014,10 +1012,20 @@ const mkHandle = (cls: string, label: string, glyph = ''): HTMLElement => {
 const corners = (['nw', 'ne', 'sw', 'se'] as const).map((c) => mkHandle('tb-corner ' + c, t('tbScale')));
 const rotBtn = mkHandle('tb-btn tb-rot', t('tbRotate'), '⟳');
 const moveBtn = mkHandle('tb-btn tb-move', t('tbMove'), '✥');
+const delBtn = mkHandle('tb-btn tb-del', t('tbDelete'), '✕');
+delBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+delBtn.addEventListener('click', () => {
+  const fx = state.fx;
+  fx.caption = '';
+  fx.date = '';
+  fx.tx = null; fx.ty = null; fx.ts = 1; fx.tr = 0;
+  schedule();
+  showTab('frame');
+});
 textDrag.append(tbox);
 stage.append(textDrag); // nằm ngoài khung ảnh để tay nắm và nút không bị cắt ở mép
 function syncTextDrag(): void {
-  const on = moveText && state.tab === 'frame' && state.loaded;
+  const on = state.tab === 'frame' && state.loaded;
   textDrag.hidden = !on;
   if (!on) return;
   // phủ đúng lên khung ảnh
@@ -1082,13 +1090,13 @@ function syncTextDrag(): void {
     }
     refresh();
   };
-  textDrag.addEventListener('pointerdown', (e) => {
+  tbox.addEventListener('pointerdown', (e) => {
     if ((e.target as HTMLElement).closest('.tb-corner, .tb-rot')) return; // tay nắm tự xử lý
-    textDrag.setPointerCapture(e.pointerId);
+    tbox.setPointerCapture(e.pointerId);
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     rebase();
   });
-  textDrag.addEventListener('pointermove', (e) => {
+  tbox.addEventListener('pointermove', (e) => {
     if (!ptrs.has(e.pointerId)) return;
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     apply();
@@ -1097,8 +1105,8 @@ function syncTextDrag(): void {
     if (!ptrs.delete(e.pointerId)) return;
     if (ptrs.size) rebase();
   };
-  textDrag.addEventListener('pointerup', end);
-  textDrag.addEventListener('pointercancel', end);
+  tbox.addEventListener('pointerup', end);
+  tbox.addEventListener('pointercancel', end);
 
   // Tay nắm: góc = to nhỏ theo khoảng cách tới tâm; nút xoay = xoay quanh tâm
   const grab = (el: HTMLElement, start: (c: { x: number; y: number }, e: PointerEvent) => (e: PointerEvent) => void): void => {
@@ -1146,7 +1154,7 @@ function syncTextDrag(): void {
   moveBtn.addEventListener('pointerup', end);
   moveBtn.addEventListener('pointercancel', end);
 
-  textDrag.addEventListener('wheel', (e) => {
+  tbox.addEventListener('wheel', (e) => {
     e.preventDefault();
     const fx = state.fx;
     pin();
@@ -1224,22 +1232,14 @@ function tabFrame(): void {
     styles.append(b);
   }
   bodyEl.append(styles);
-  // Kéo chữ tới đúng chỗ cần
-  const mv = h('div', 'move-row');
-  const mvBtn = h('button', 'chip' + (moveText ? ' active' : ''), t('moveText'));
-  mvBtn.addEventListener('click', () => {
-    moveText = !moveText;
-    mvBtn.classList.toggle('active', moveText);
-    syncTextDrag();
-    if (moveText) toast(t('moveTextHint'), 3000);
-  });
-  mv.append(mvBtn);
+  // Chữ trên ảnh tự có hộp chỉnh; chỉ cần nút trả về chỗ cũ khi đã kéo đi
   if (fx.tx != null) {
+    const mv = h('div', 'move-row');
     const rs = h('button', 'chip', t('moveReset'));
-    rs.addEventListener('click', () => { fx.tx = null; fx.ty = null; fx.ts = 1; fx.tr = 0; rs.remove(); syncTextDrag(); schedule(); });
+    rs.addEventListener('click', () => { fx.tx = null; fx.ty = null; fx.ts = 1; fx.tr = 0; schedule(); showTab('frame'); });
     mv.append(rs);
+    bodyEl.append(mv);
   }
-  bodyEl.append(mv);
   styles.scrollLeft = styleCatsX;
   styles.addEventListener('scroll', () => { styleCatsX = styles.scrollLeft; }, { passive: true });
 

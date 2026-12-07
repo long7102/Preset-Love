@@ -195,7 +195,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
   height: 50px;
   padding: 0 16px;
 }
-.brand { justify-self: center; font-family: var(--brand-font, 'Playfair Display', Georgia, serif); font-size: var(--brand-size, 19px); font-weight: var(--brand-weight, 700); font-style: var(--brand-style, normal); letter-spacing: var(--brand-track, -0.01em); color: var(--head); white-space: nowrap; } /* taste-skill-ignore */
+.brand { justify-self: center; font-family: var(--brand-font, 'Playfair Display', Georgia, serif); font-size: var(--brand-size, 19px); font-weight: var(--brand-weight, 700); font-style: var(--brand-style, normal); letter-spacing: var(--brand-track, -0.01em); color: var(--head); white-space: nowrap; position: relative; top: 6px; } /* taste-skill-ignore */
 .top-left { display: flex; align-items: center; justify-self: start; }
 .top-actions { display: flex; align-items: center; justify-self: end; gap: 2px; }
 .link { padding: 10px 10px; color: var(--muted); font-size: 14px; }

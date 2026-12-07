@@ -195,7 +195,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); out
   height: 50px;
   padding: 0 16px;
 }
-.brand { justify-self: center; font-family: var(--brand-font, 'Playfair Display', Georgia, serif); font-size: var(--brand-size, 19px); font-weight: var(--brand-weight, 700); font-style: var(--brand-style, normal); letter-spacing: var(--brand-track, -0.01em); color: var(--head); white-space: nowrap; position: relative; top: 6px; } /* taste-skill-ignore */
+.brand { justify-self: center; font-family: var(--brand-font, 'Playfair Display', Georgia, serif); font-size: calc(var(--brand-size, 19px) * 1.1); font-weight: var(--brand-weight, 700); font-style: var(--brand-style, normal); letter-spacing: var(--brand-track, -0.01em); color: var(--head); white-space: nowrap; position: relative; top: 6px; } /* taste-skill-ignore */
 .top-left { display: flex; align-items: center; justify-self: start; }
 .top-actions { display: flex; align-items: center; justify-self: end; gap: 2px; }
 .link { padding: 10px 10px; color: var(--muted); font-size: 14px; }
@@ -958,7 +958,7 @@ html, body { max-width: 100%; overflow-x: hidden; overscroll-behavior-x: none; }
 #app { width: 100%; max-width: 100vw; overflow: hidden; }
 @media (max-width: 440px) {
   .top { padding: 0 4px; }
-  .brand { font-size: 16px; }
+  .brand { font-size: 17.6px; }
   .top .link { padding-left: 6px; padding-right: 6px; }
   .top .btn.primary { padding: 8px 14px; margin-left: 2px; }
 }
